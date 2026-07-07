@@ -1,4 +1,4 @@
-# Running WS_Schatbot Locally (Mac)
+# Running WS_Schatbot Locally 
 
 ## Prerequisites
 
