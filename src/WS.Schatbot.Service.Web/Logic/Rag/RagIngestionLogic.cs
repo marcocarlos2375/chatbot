@@ -221,13 +221,33 @@ public class RagIngestionLogic : IRagIngestionLogic
 
         try
         {
-            var chunkTexts = document.Chunks.OrderBy(c => c.ChunkIndex).Select(c => c.Content).ToList();
-            if (chunkTexts.Count == 0)
-                throw new InvalidOperationException("Document has no chunks to reprocess.");
+            if (string.IsNullOrEmpty(document.StoragePath))
+                throw new InvalidOperationException("No stored file to reprocess from; delete and re-upload the document instead.");
 
-            for (var i = 0; i < document.Chunks.Count; i += EmbeddingBatchSize)
+            // Re-parse and re-chunk from the original file (not the existing chunk rows) so
+            // reprocessing can actually fix bad extraction/chunking, not just re-embed it.
+            using var fileStream = await _fileStorage.GetFileStreamAsync(document.StoragePath, cancellationToken);
+            var text = await _documentParser.ExtractTextAsync(fileStream, document.ContentType, cancellationToken);
+            if (string.IsNullOrWhiteSpace(text))
+                throw new InvalidOperationException("No text could be extracted from the document.");
+
+            var chunks = _textChunker.ChunkText(text, _settings.ChunkSize, _settings.ChunkOverlap);
+            _logger.LogInformation("Document '{FileName}' re-parsed into {ChunkCount} chunks", document.FileName, chunks.Count);
+
+            document.Chunks.Clear();
+            var ragChunks = chunks.Select(c => new RagChunk
             {
-                var batch = document.Chunks.OrderBy(c => c.ChunkIndex).Skip(i).Take(EmbeddingBatchSize).ToList();
+                FK_RagDocumentId = document.Id,
+                ChunkIndex = c.Index,
+                Content = c.Content,
+                TokenCount = c.TokenCount
+            }).ToList();
+            document.Chunks.AddRange(ragChunks);
+            document.ChunkCount = ragChunks.Count;
+
+            for (var i = 0; i < ragChunks.Count; i += EmbeddingBatchSize)
+            {
+                var batch = ragChunks.Skip(i).Take(EmbeddingBatchSize).ToList();
                 var texts = batch.Select(c => c.Content).ToList();
                 var embeddings = await _embeddingRepository.GetEmbeddingsBatchAsync(texts, cancellationToken);
 
@@ -242,6 +262,8 @@ public class RagIngestionLogic : IRagIngestionLogic
 
             document.Status = RagDocumentStatus.Ready;
             await _documentRepository.UpdateAsync(document, cancellationToken);
+
+            _logger.LogInformation("Document '{FileName}' reprocessed successfully with {ChunkCount} chunks", document.FileName, ragChunks.Count);
         }
         catch (Exception ex)
         {

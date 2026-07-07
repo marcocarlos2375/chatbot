@@ -10,7 +10,6 @@ using WS.Schatbot.Interface.SignalR;
 using WS.Schatbot.Service.Web.Config;
 using WS.Schatbot.Service.Web.Hubs;
 using WS.Schatbot.Service.Web.Logic.Chat.Tools;
-using WS.Schatbot.Service.Web.Logic.Rag;
 using WS.Schatbot.Service.Web.Repository.Database;
 using WS.Schatbot.Service.Web.Repository.OpenAI;
 using WS.Schatbot.Service.Web.Services;
@@ -25,11 +24,9 @@ public class ChatLogic : IChatLogic
 
     private readonly IChatRepository _chatRepository;
     private readonly IOpenAiRepository _openAiRepository;
-    private readonly IKnowledgeBaseRepository _knowledgeBaseRepository;
     private readonly ISystemPromptRepository _systemPromptRepository;
     private readonly IUserRepository _userRepository;
     private readonly IUserRoleRepository _userRoleRepository;
-    private readonly IRagSearchLogic _ragSearchLogic;
     private readonly IChatToolRegistry _toolRegistry;
     private readonly IHubContext<ChatHub> _hubContext;
     private readonly StreamCancellationService _streamCancellation;
@@ -40,11 +37,9 @@ public class ChatLogic : IChatLogic
     public ChatLogic(
         IChatRepository chatRepository,
         IOpenAiRepository openAiRepository,
-        IKnowledgeBaseRepository knowledgeBaseRepository,
         ISystemPromptRepository systemPromptRepository,
         IUserRepository userRepository,
         IUserRoleRepository userRoleRepository,
-        IRagSearchLogic ragSearchLogic,
         IChatToolRegistry toolRegistry,
         IHubContext<ChatHub> hubContext,
         StreamCancellationService streamCancellation,
@@ -54,11 +49,9 @@ public class ChatLogic : IChatLogic
     {
         _chatRepository = chatRepository;
         _openAiRepository = openAiRepository;
-        _knowledgeBaseRepository = knowledgeBaseRepository;
         _systemPromptRepository = systemPromptRepository;
         _userRepository = userRepository;
         _userRoleRepository = userRoleRepository;
-        _ragSearchLogic = ragSearchLogic;
         _toolRegistry = toolRegistry;
         _hubContext = hubContext;
         _streamCancellation = streamCancellation;
@@ -142,21 +135,10 @@ public class ChatLogic : IChatLogic
             _ = GenerateAndSaveTitleAsync(session.Id, userMessage);
         }
 
-        // Build the system prompt: base prompt + tool-usage guidance + KB + RAG context.
-        var kbArticles = await _knowledgeBaseRepository.SearchAsync(userMessage, cancellationToken);
-        var kbContext = BuildKnowledgeBaseContext(kbArticles);
-
-        var ragContext = string.Empty;
-        try
-        {
-            var ragResults = await _ragSearchLogic.SearchAsync(userMessage, cancellationToken);
-            ragContext = BuildRagContext(ragResults);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "RAG search failed, continuing without document context");
-        }
-
+        // Build the system prompt: base prompt + tool-usage guidance. KB/document context is
+        // NOT fetched eagerly here — the model pulls it on demand via the search_kb tool, so a
+        // turn that doesn't need it (e.g. "what's the weather") doesn't pay for an embedding
+        // call + vector search it will never use.
         var activePrompt = await _systemPromptRepository.GetActiveAsync(cancellationToken);
         var basePrompt = activePrompt?.Content ?? _openAiSettings.SystemPromptDefault;
 
@@ -165,7 +147,7 @@ public class ChatLogic : IChatLogic
         var userLanguage = ServerStrings.Normalize(userRecord?.Language);
         var languageDirective = ServerStrings.Get("bot.language_directive", userLanguage);
 
-        var systemPrompt = BuildSystemPrompt(basePrompt, kbContext, ragContext, languageDirective);
+        var systemPrompt = BuildSystemPrompt(basePrompt, languageDirective);
 
         // Build the initial turn history from persisted DB messages + this user message.
         // (userMsg was already saved above, so it's included via session.Messages reload.)
@@ -415,7 +397,7 @@ public class ChatLogic : IChatLogic
         public StringBuilder Arguments { get; } = new();
     }
 
-    private static string BuildSystemPrompt(string basePrompt, string kbContext, string ragContext = "", string languageDirective = "")
+    private static string BuildSystemPrompt(string basePrompt, string languageDirective = "")
     {
         var prompt = basePrompt;
 
@@ -498,26 +480,6 @@ public class ChatLogic : IChatLogic
               - Other: only when nothing above applies
             """;
 
-        if (!string.IsNullOrEmpty(kbContext))
-            prompt += $"\n\nRelevant knowledge base articles:\n{kbContext}";
-        if (!string.IsNullOrEmpty(ragContext))
-            prompt += $"\n\nRelevant document excerpts:\n{ragContext}";
         return prompt;
-    }
-
-    private static string BuildKnowledgeBaseContext(IEnumerable<Model.KnowledgeBase.KnowledgeArticle> articles)
-    {
-        var list = articles.Take(3).ToList();
-        if (!list.Any()) return string.Empty;
-
-        return string.Join("\n---\n", list.Select(a => $"Title: {a.Title}\n{a.Content}"));
-    }
-
-    private static string BuildRagContext(IReadOnlyList<Interface.DTO.Rag.RagSearchResultDto> results)
-    {
-        if (results.Count == 0) return string.Empty;
-
-        return string.Join("\n---\n", results.Select(r =>
-            $"Source: {r.SourceFileName} (relevance: {r.Score:F2})\n{r.Content}"));
     }
 }

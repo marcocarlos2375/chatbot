@@ -132,4 +132,91 @@ public class RagIngestionLogicTests
         await Assert.ThrowsAsync<KeyNotFoundException>(() =>
             _sut.DeleteDocumentAsync(Guid.NewGuid(), "admin"));
     }
+
+    [Fact]
+    public async Task ReprocessDocumentAsync_ReParsesOriginalFile_ReplacingOldChunks()
+    {
+        var docId = Guid.NewGuid();
+        var oldChunkId = Guid.NewGuid();
+        var document = new RagDocument
+        {
+            Id = 1,
+            ObjectId = docId,
+            FileName = "test.pdf",
+            ContentType = "application/pdf",
+            StoragePath = $"{docId}/test.pdf",
+            Chunks = new List<RagChunk>
+            {
+                new() { ObjectId = oldChunkId, ChunkIndex = 0, Content = "stale garbled text" }
+            }
+        };
+
+        _docRepo.Setup(r => r.GetByObjectIdAsync(docId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(document);
+        _docRepo.Setup(r => r.UpdateAsync(It.IsAny<RagDocument>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((RagDocument d, CancellationToken _) => d);
+        _vectorStoreRepo.Setup(r => r.DeleteByChunkIdsAsync(It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        _fileStorage.Setup(r => r.GetFileStreamAsync(document.StoragePath, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new MemoryStream());
+        _parser.Setup(p => p.ExtractTextAsync(It.IsAny<Stream>(), "application/pdf", It.IsAny<CancellationToken>()))
+            .ReturnsAsync("freshly re-extracted text");
+        _chunker.Setup(c => c.ChunkText("freshly re-extracted text", 500, 50))
+            .Returns(new List<TextChunk>
+            {
+                new() { Index = 0, Content = "freshly re-extracted text", TokenCount = 5 }
+            });
+        _embeddingRepo.Setup(r => r.GetEmbeddingsBatchAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<float[]> { new float[] { 0.3f, 0.4f } });
+        _vectorStoreRepo.Setup(r => r.UpsertAsync(It.IsAny<IReadOnlyList<VectorPoint>>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var result = await _sut.ReprocessDocumentAsync(docId, "admin");
+
+        Assert.Equal("Ready", result.Status);
+        Assert.Single(document.Chunks);
+        Assert.Equal("freshly re-extracted text", document.Chunks[0].Content);
+        Assert.DoesNotContain(document.Chunks, c => c.ObjectId == oldChunkId);
+        _parser.Verify(p => p.ExtractTextAsync(It.IsAny<Stream>(), "application/pdf", It.IsAny<CancellationToken>()), Times.Once);
+        _chunker.Verify(c => c.ChunkText("freshly re-extracted text", 500, 50), Times.Once);
+        _vectorStoreRepo.Verify(r => r.DeleteByChunkIdsAsync(
+            It.Is<IReadOnlyList<Guid>>(ids => ids.Contains(oldChunkId)),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ReprocessDocumentAsync_SetsFailedStatus_WhenNoStoredFile()
+    {
+        var docId = Guid.NewGuid();
+        var document = new RagDocument
+        {
+            Id = 1,
+            ObjectId = docId,
+            FileName = "test.pdf",
+            ContentType = "application/pdf",
+            StoragePath = null,
+            Chunks = new List<RagChunk>()
+        };
+
+        _docRepo.Setup(r => r.GetByObjectIdAsync(docId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(document);
+        _docRepo.Setup(r => r.UpdateAsync(It.IsAny<RagDocument>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((RagDocument d, CancellationToken _) => d);
+
+        var result = await _sut.ReprocessDocumentAsync(docId, "admin");
+
+        Assert.Equal("Failed", result.Status);
+        Assert.Contains("No stored file", result.ErrorMessage);
+        _parser.Verify(p => p.ExtractTextAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ReprocessDocumentAsync_ThrowsWhenNotFound()
+    {
+        _docRepo.Setup(r => r.GetByObjectIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((RagDocument?)null);
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            _sut.ReprocessDocumentAsync(Guid.NewGuid(), "admin"));
+    }
 }

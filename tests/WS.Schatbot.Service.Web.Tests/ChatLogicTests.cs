@@ -4,12 +4,10 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
 using OpenAI.Chat;
-using WS.Schatbot.Interface.DTO.Rag;
 using WS.Schatbot.Service.Web.Config;
 using WS.Schatbot.Service.Web.Hubs;
 using WS.Schatbot.Service.Web.Logic.Chat;
 using WS.Schatbot.Service.Web.Logic.Chat.Tools;
-using WS.Schatbot.Service.Web.Logic.Rag;
 using WS.Schatbot.Service.Web.Mapper;
 using WS.Schatbot.Service.Web.Model.User;
 using WS.Schatbot.Service.Web.Repository.Database;
@@ -24,11 +22,9 @@ public class ChatLogicTests
 {
     private readonly Mock<IChatRepository> _chatRepo = new();
     private readonly Mock<IOpenAiRepository> _openAiRepo = new();
-    private readonly Mock<IKnowledgeBaseRepository> _kbRepo = new();
     private readonly Mock<ISystemPromptRepository> _promptRepo = new();
     private readonly Mock<IUserRepository> _userRepo = new();
     private readonly Mock<IUserRoleRepository> _userRoleRepo = new();
-    private readonly Mock<IRagSearchLogic> _ragSearchLogic = new();
     private readonly Mock<IChatToolRegistry> _toolRegistry = new();
     private readonly Mock<IHubContext<ChatHub>> _hubContext = new();
     private readonly Mock<IHubClients> _hubClients = new();
@@ -55,19 +51,14 @@ public class ChatLogicTests
         _clientProxy.Setup(c => c.SendCoreAsync(It.IsAny<string>(), It.IsAny<object[]>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
-        _ragSearchLogic.Setup(r => r.SearchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Array.Empty<RagSearchResultDto>());
-
         _toolRegistry.Setup(r => r.BuildOpenAiTools()).Returns(Array.Empty<ChatTool>());
 
         _sut = new ChatLogic(
             _chatRepo.Object,
             _openAiRepo.Object,
-            _kbRepo.Object,
             _promptRepo.Object,
             _userRepo.Object,
             _userRoleRepo.Object,
-            _ragSearchLogic.Object,
             _toolRegistry.Object,
             _hubContext.Object,
             new StreamCancellationService(),
@@ -144,8 +135,6 @@ public class ChatLogicTests
             .ReturnsAsync(session);
         _chatRepo.Setup(r => r.AddMessageAsync(It.IsAny<ChatMessage>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((ChatMessage m, CancellationToken _) => m);
-        _kbRepo.Setup(r => r.SearchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Enumerable.Empty<Model.KnowledgeBase.KnowledgeArticle>());
         _promptRepo.Setup(r => r.GetActiveAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(activePrompt);
 
@@ -183,8 +172,6 @@ public class ChatLogicTests
             .ReturnsAsync(session);
         _chatRepo.Setup(r => r.AddMessageAsync(It.IsAny<ChatMessage>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((ChatMessage m, CancellationToken _) => m);
-        _kbRepo.Setup(r => r.SearchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Enumerable.Empty<Model.KnowledgeBase.KnowledgeArticle>());
         _promptRepo.Setup(r => r.GetActiveAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync((SystemPrompt?)null);
 
@@ -215,8 +202,12 @@ public class ChatLogicTests
     }
 
     [Fact]
-    public async Task ProcessMessageAsync_IncludesRagContext_WhenResultsFound()
+    public async Task ProcessMessageAsync_DoesNotEagerlySearchKbOrRag_LeavesItToTheSearchKbTool()
     {
+        // KB/document search used to run unconditionally on every turn (one extra OpenAI
+        // embedding call + vector search even for messages like "what's the weather"). It's
+        // now gated behind the model's own search_kb tool call instead, so a plain turn should
+        // never pull in "Relevant knowledge base articles" / "Relevant document excerpts" text.
         var sessionId = Guid.NewGuid();
         var session = new ChatSession
         {
@@ -231,15 +222,8 @@ public class ChatLogicTests
             .ReturnsAsync(session);
         _chatRepo.Setup(r => r.AddMessageAsync(It.IsAny<ChatMessage>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((ChatMessage m, CancellationToken _) => m);
-        _kbRepo.Setup(r => r.SearchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Enumerable.Empty<Model.KnowledgeBase.KnowledgeArticle>());
         _promptRepo.Setup(r => r.GetActiveAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync((SystemPrompt?)null);
-        _ragSearchLogic.Setup(r => r.SearchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<RagSearchResultDto>
-            {
-                new() { ChunkObjectId = Guid.NewGuid(), Content = "VPN setup: go to settings", SourceFileName = "vpn-guide.pdf", Score = 0.9f }
-            });
 
         _openAiRepo.Setup(r => r.StreamChatCompletionAsync(
                 It.IsAny<IEnumerable<ChatTurnMessage>>(),
@@ -252,7 +236,7 @@ public class ChatLogicTests
 
         _openAiRepo.Verify(r => r.StreamChatCompletionAsync(
             It.IsAny<IEnumerable<ChatTurnMessage>>(),
-            It.Is<string>(s => s.Contains("Relevant document excerpts") && s.Contains("vpn-guide.pdf")),
+            It.Is<string>(s => !s.Contains("Relevant document excerpts") && !s.Contains("Relevant knowledge base articles")),
             It.IsAny<IReadOnlyList<ChatTool>?>(),
             It.IsAny<CancellationToken>()), Times.Once);
     }
