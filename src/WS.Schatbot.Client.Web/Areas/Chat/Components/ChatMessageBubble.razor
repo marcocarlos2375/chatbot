@@ -1,0 +1,379 @@
+@using System.Text.Json
+@using WS.Schatbot.Client.Web.Areas.Chat.Model
+@using WS.Schatbot.Client.Web.Components
+@using WS.Schatbot.Client.Web.Services
+@inject LanguageService L
+
+@if (Message.IsTool)
+{
+    <div class="flex justify-center mb-3">
+        @switch (Message.ToolName)
+        {
+            case "create_ticket":
+                @RenderCreateTicketCard(Message)
+                break;
+            case "search_kb":
+                @RenderSearchKbCard(Message)
+                break;
+            case "list_my_tickets":
+                @RenderListTicketsCard(Message)
+                break;
+            case "find_employees":
+                @RenderFindEmployeesCard(Message)
+                break;
+            case "get_weather":
+                @RenderWeatherCard(Message)
+                break;
+            case "search_products":
+                @RenderProductsCard(Message)
+                break;
+            default:
+                @RenderGenericToolCard(Message)
+                break;
+        }
+    </div>
+}
+else
+{
+    <div class="flex @(Message.IsUser ? "justify-end" : "justify-start") mb-3">
+        <div class="@GetBubbleClass() rounded-2xl px-4 py-3 shadow-sm" style="max-width: 75%;">
+            @if (Message.IsUser)
+            {
+                <p class="text-sm leading-relaxed whitespace-pre-wrap">@Message.Content</p>
+            }
+            else
+            {
+                <MarkdownRenderer Content="@Message.Content" />
+            }
+            <p class="text-xs mt-1.5 opacity-60">@Message.CreatedAt.ToString("HH:mm")</p>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public ChatMessageViewModel Message { get; set; } = null!;
+
+    private string GetBubbleClass() =>
+        Message.IsUser
+            ? "bg-zinc-900 text-white"
+            : "bg-white border border-zinc-200 text-zinc-900";
+
+    private RenderFragment RenderCreateTicketCard(ChatMessageViewModel msg) => __builder =>
+    {
+        var payload = AsJson(msg.ToolPayload);
+        var objectId = TryGetGuid(payload, "objectId");
+        var title = TryGetString(payload, "title") ?? msg.Content;
+        var category = TryGetString(payload, "category");
+        var priority = TryGetString(payload, "priority");
+
+        <div class="w-full max-w-md rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 shadow-sm">
+            <div class="flex items-start gap-2.5">
+                <Blazicon Svg="Lucide.CircleCheck" class="h-4 w-4 mt-0.5 text-emerald-600 shrink-0" />
+                <div class="min-w-0 flex-1">
+                    <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700">Ticket created</p>
+                    <p class="text-sm font-medium text-zinc-900 mt-0.5 truncate">@title</p>
+                    @if (!string.IsNullOrEmpty(category) || !string.IsNullOrEmpty(priority))
+                    {
+                        <p class="text-xs text-zinc-500 mt-0.5">
+                            @category@(string.IsNullOrEmpty(category) || string.IsNullOrEmpty(priority) ? "" : " · ")@priority
+                        </p>
+                    }
+                    @if (objectId is Guid id && id != Guid.Empty)
+                    {
+                        <a href="@($"/tickets/{id}")" class="inline-block mt-2 text-xs font-medium text-emerald-700 underline hover:text-emerald-900">
+                            Open ticket →
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
+    };
+
+    private RenderFragment RenderSearchKbCard(ChatMessageViewModel msg) => __builder =>
+    {
+        var payload = AsJson(msg.ToolPayload);
+        var hits = payload?.TryGetProperty("hits", out var h) == true ? h : (JsonElement?)null;
+
+        <details class="w-full max-w-md rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 shadow-sm">
+            <summary class="flex items-center gap-2 cursor-pointer select-none">
+                <Blazicon Svg="Lucide.Search" class="h-4 w-4 text-zinc-500" />
+                <span class="text-xs font-medium text-zinc-700">@msg.Content</span>
+            </summary>
+            @if (hits is JsonElement arr && arr.ValueKind == JsonValueKind.Array)
+            {
+                <ul class="mt-2 space-y-1.5">
+                    @foreach (var hit in arr.EnumerateArray())
+                    {
+                        var title = TryGetString(hit, "title");
+                        var snippet = TryGetString(hit, "snippet");
+                        <li class="text-xs text-zinc-700">
+                            <p class="font-medium text-zinc-900">@title</p>
+                            @if (!string.IsNullOrEmpty(snippet))
+                            {
+                                <p class="text-zinc-500 mt-0.5 line-clamp-2">@snippet</p>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </details>
+    };
+
+    private RenderFragment RenderListTicketsCard(ChatMessageViewModel msg) => __builder =>
+    {
+        var payload = AsJson(msg.ToolPayload);
+        var tickets = payload?.TryGetProperty("tickets", out var ticketsEl) == true ? ticketsEl : (JsonElement?)null;
+
+        <details class="w-full max-w-md rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 shadow-sm">
+            <summary class="flex items-center gap-2 cursor-pointer select-none">
+                <Blazicon Svg="Lucide.Ticket" class="h-4 w-4 text-zinc-500" />
+                <span class="text-xs font-medium text-zinc-700">@msg.Content</span>
+            </summary>
+            @if (tickets is JsonElement arr && arr.ValueKind == JsonValueKind.Array)
+            {
+                <ul class="mt-2 space-y-1.5">
+                    @foreach (var ticket in arr.EnumerateArray())
+                    {
+                        var title = TryGetString(ticket, "title");
+                        var status = TryGetString(ticket, "status");
+                        var objectId = TryGetGuid(ticket, "objectId");
+                        <li class="text-xs text-zinc-700 flex items-center gap-2">
+                            @if (objectId is Guid id && id != Guid.Empty)
+                            {
+                                <a href="@($"/tickets/{id}")" class="font-medium text-zinc-900 underline hover:text-zinc-700 truncate">@title</a>
+                            }
+                            else
+                            {
+                                <span class="font-medium text-zinc-900 truncate">@title</span>
+                            }
+                            @if (!string.IsNullOrEmpty(status))
+                            {
+                                <span class="text-zinc-500">· @status</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </details>
+    };
+
+    private RenderFragment RenderFindEmployeesCard(ChatMessageViewModel msg) => __builder =>
+    {
+        var payload = AsJson(msg.ToolPayload);
+        var employees = payload?.TryGetProperty("employees", out var emp) == true ? emp : (JsonElement?)null;
+
+        <details class="w-full max-w-md rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 shadow-sm" open>
+            <summary class="flex items-center gap-2 cursor-pointer select-none">
+                <Blazicon Svg="Lucide.Users" class="h-4 w-4 text-zinc-500" />
+                <span class="text-xs font-medium text-zinc-700">@msg.Content</span>
+            </summary>
+            @if (employees is JsonElement arr && arr.ValueKind == JsonValueKind.Array && arr.GetArrayLength() > 0)
+            {
+                <ul class="mt-2 space-y-2">
+                    @foreach (var person in arr.EnumerateArray())
+                    {
+                        var name = TryGetString(person, "name") ?? "";
+                        var email = TryGetString(person, "email") ?? "";
+                        var role = TryGetString(person, "role");
+                        var dept = TryGetString(person, "department");
+                        <li class="flex items-start gap-2.5 text-xs">
+                            <div class="h-7 w-7 shrink-0 rounded-full bg-zinc-200 text-zinc-700 flex items-center justify-center text-[10px] font-semibold">
+                                @GetInitials(name)
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p class="font-medium text-zinc-900 truncate">@name</p>
+                                <p class="text-zinc-500 truncate">@email</p>
+                                @if (!string.IsNullOrEmpty(role) || !string.IsNullOrEmpty(dept))
+                                {
+                                    <p class="text-zinc-500 truncate">
+                                        @role
+                                        @if (!string.IsNullOrEmpty(role) && !string.IsNullOrEmpty(dept))
+                                        {
+                                            <span> · </span>
+                                        }
+                                        @if (!string.IsNullOrEmpty(dept))
+                                        {
+                                            <span class="text-zinc-700">@dept</span>
+                                        }
+                                    </p>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <p class="mt-2 text-xs text-zinc-500">No matches.</p>
+            }
+        </details>
+    };
+
+    private static string GetInitials(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "?";
+        var parts = name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 1) return parts[0][..Math.Min(2, parts[0].Length)].ToUpperInvariant();
+        return $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant();
+    }
+
+    private RenderFragment RenderWeatherCard(ChatMessageViewModel msg) => __builder =>
+    {
+        var payload = AsJson(msg.ToolPayload);
+        var location = TryGetString(payload, "location") ?? "Unknown";
+        var temp = TryGetDouble(payload, "temperatureC");
+        var humidity = TryGetInt(payload, "humidityPercent");
+        var wind = TryGetDouble(payload, "windKph");
+        var condition = TryGetString(payload, "condition") ?? "—";
+        var code = TryGetInt(payload, "weatherCode") ?? 0;
+        var (emoji, gradient, textTone) = WeatherStyle(code);
+
+        <div class="w-full max-w-sm rounded-2xl overflow-hidden shadow-lg @gradient">
+            <div class="p-5 @textTone">
+                <div class="flex items-start justify-between">
+                    <div class="min-w-0">
+                        <p class="text-xs uppercase tracking-wider opacity-80">@location</p>
+                        <p class="mt-1 text-4xl font-bold leading-none">
+                            @(temp.HasValue ? temp.Value.ToString("0.#") + "°" : "—")
+                        </p>
+                        <p class="mt-1 text-sm font-medium opacity-95">@condition</p>
+                    </div>
+                    <div class="text-5xl leading-none shrink-0" aria-hidden="true">@emoji</div>
+                </div>
+                <div class="mt-4 flex items-center gap-4 text-xs opacity-95">
+                    @if (humidity.HasValue)
+                    {
+                        <div class="flex items-center gap-1.5">
+                            <Blazicon Svg="Lucide.Droplet" class="h-3.5 w-3.5" />
+                            <span>@humidity%</span>
+                        </div>
+                    }
+                    @if (wind.HasValue)
+                    {
+                        <div class="flex items-center gap-1.5">
+                            <Blazicon Svg="Lucide.Wind" class="h-3.5 w-3.5" />
+                            <span>@wind.Value.ToString("0.#") km/h</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    };
+
+    // Maps a WMO weather code to (emoji, Tailwind gradient classes, Tailwind text-color class).
+    private static (string Emoji, string Gradient, string TextTone) WeatherStyle(int code) => code switch
+    {
+        0 => ("☀️", "bg-gradient-to-br from-amber-300 via-orange-400 to-orange-500", "text-white"),
+        1 => ("🌤️", "bg-gradient-to-br from-sky-300 via-sky-400 to-blue-500", "text-white"),
+        2 => ("⛅", "bg-gradient-to-br from-sky-400 via-blue-400 to-blue-600", "text-white"),
+        3 => ("☁️", "bg-gradient-to-br from-zinc-400 via-zinc-500 to-zinc-600", "text-white"),
+        45 or 48 => ("🌫️", "bg-gradient-to-br from-zinc-300 via-zinc-400 to-zinc-500", "text-zinc-900"),
+        51 or 53 or 55 or 56 or 57 => ("🌦️", "bg-gradient-to-br from-slate-400 via-slate-500 to-blue-700", "text-white"),
+        61 or 63 or 65 or 66 or 67 => ("🌧️", "bg-gradient-to-br from-slate-500 via-slate-600 to-blue-800", "text-white"),
+        80 or 81 or 82 => ("🌧️", "bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-700", "text-white"),
+        71 or 73 or 75 or 77 => ("❄️", "bg-gradient-to-br from-sky-200 via-sky-300 to-blue-400", "text-zinc-900"),
+        85 or 86 => ("🌨️", "bg-gradient-to-br from-sky-300 via-blue-400 to-blue-600", "text-white"),
+        95 => ("⛈️", "bg-gradient-to-br from-indigo-700 via-purple-700 to-slate-900", "text-white"),
+        96 or 99 => ("⛈️", "bg-gradient-to-br from-purple-700 via-fuchsia-700 to-slate-900", "text-white"),
+        _ => ("🌡️", "bg-gradient-to-br from-zinc-500 via-zinc-600 to-zinc-700", "text-white")
+    };
+
+    private static double? TryGetDouble(JsonElement? root, string property)
+    {
+        if (root is not JsonElement el || el.ValueKind != JsonValueKind.Object) return null;
+        if (!el.TryGetProperty(property, out var v)) return null;
+        if (v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d)) return d;
+        return null;
+    }
+
+    private static int? TryGetInt(JsonElement? root, string property)
+    {
+        if (root is not JsonElement el || el.ValueKind != JsonValueKind.Object) return null;
+        if (!el.TryGetProperty(property, out var v)) return null;
+        if (v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i)) return i;
+        return null;
+    }
+
+    private RenderFragment RenderProductsCard(ChatMessageViewModel msg) => __builder =>
+    {
+        var payload = AsJson(msg.ToolPayload);
+        var products = payload?.TryGetProperty("products", out var p) == true ? p : (JsonElement?)null;
+        var isGerman = L.CurrentLanguage == "de";
+
+        <details class="w-full max-w-md rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 shadow-sm" open>
+            <summary class="flex items-center gap-2 cursor-pointer select-none">
+                <Blazicon Svg="Lucide.Package" class="h-4 w-4 text-zinc-500" />
+                <span class="text-xs font-medium text-zinc-700">@msg.Content</span>
+            </summary>
+            @if (products is JsonElement arr && arr.ValueKind == JsonValueKind.Array && arr.GetArrayLength() > 0)
+            {
+                <ul class="mt-2 space-y-2">
+                    @foreach (var product in arr.EnumerateArray())
+                    {
+                        var name = TryGetString(product, isGerman ? "nameDe" : "nameEn")
+                                   ?? TryGetString(product, "nameEn");
+                        var summary = TryGetString(product, isGerman ? "summaryDe" : "summaryEn")
+                                      ?? TryGetString(product, "summaryEn");
+                        var category = TryGetString(product, "category");
+                        <li class="text-xs text-zinc-700">
+                            <div class="flex items-baseline gap-2">
+                                <p class="font-semibold text-zinc-900">@name</p>
+                                @if (!string.IsNullOrEmpty(category))
+                                {
+                                    <span class="inline-flex items-center rounded-full bg-zinc-200 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700">@category</span>
+                                }
+                            </div>
+                            @if (!string.IsNullOrEmpty(summary))
+                            {
+                                <p class="text-zinc-500 mt-0.5 leading-snug">@summary</p>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <p class="mt-2 text-xs text-zinc-500">@L["products.empty"]</p>
+            }
+        </details>
+    };
+
+    private RenderFragment RenderGenericToolCard(ChatMessageViewModel msg) => __builder =>
+    {
+        <div class="rounded-md border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs text-zinc-600">
+            @msg.Content
+        </div>
+    };
+
+    private static JsonElement? AsJson(object? payload)
+    {
+        if (payload is null) return null;
+        try
+        {
+            var text = payload is JsonElement el ? el.GetRawText() : JsonSerializer.Serialize(payload);
+            return JsonDocument.Parse(text).RootElement.Clone();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static string? TryGetString(JsonElement? root, string property)
+    {
+        if (root is not JsonElement el || el.ValueKind != JsonValueKind.Object) return null;
+        return el.TryGetProperty(property, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+    }
+
+    private static string? TryGetString(JsonElement root, string property) => TryGetString((JsonElement?)root, property);
+
+    private static Guid? TryGetGuid(JsonElement? root, string property)
+    {
+        if (root is not JsonElement el || el.ValueKind != JsonValueKind.Object) return null;
+        if (!el.TryGetProperty(property, out var v)) return null;
+        if (v.ValueKind == JsonValueKind.String && Guid.TryParse(v.GetString(), out var g)) return g;
+        return null;
+    }
+
+    private static Guid? TryGetGuid(JsonElement root, string property) => TryGetGuid((JsonElement?)root, property);
+}

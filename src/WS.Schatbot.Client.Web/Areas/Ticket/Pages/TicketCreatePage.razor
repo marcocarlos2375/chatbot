@@ -1,0 +1,166 @@
+@page "/tickets/create"
+@implements IDisposable
+@using WS.Schatbot.Client.Web.Areas.Ticket.Logic
+@using WS.Schatbot.Client.Web.Components
+@using WS.Schatbot.Client.Web.Services
+@using WS.Schatbot.Interface.Constants
+@using WS.Schatbot.Interface.DTO.Ticket
+@inject TicketPageLogic Logic
+@inject LanguageService L
+@inject NavigationManager Navigation
+
+<PageTitle>@L["tickets.create.title"] — @L["nav.brand"]</PageTitle>
+
+<div class="max-w-2xl mx-auto px-4 py-6">
+    <div class="flex items-center gap-3 mb-5">
+        <button @onclick="Cancel"
+                class="inline-flex items-center justify-center rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 transition-colors"
+                title="@L["nav.tickets"]">
+            <Blazicon Svg="Lucide.ArrowLeft" class="h-4 w-4" />
+        </button>
+        <h1 class="text-xl font-bold text-zinc-900">@L["tickets.create.title"]</h1>
+    </div>
+
+    <div class="bg-white border border-zinc-200 rounded-xl shadow-sm p-6">
+        @if (!string.IsNullOrEmpty(_errorMessage))
+        {
+            <div class="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                @_errorMessage
+            </div>
+        }
+
+        <div class="space-y-5">
+            <div>
+                <label class="block text-xs font-medium text-zinc-700 mb-1">@L["tickets.field.title"]</label>
+                <input @bind="_title" type="text" maxlength="500" placeholder="@L["tickets.field.title_placeholder"]"
+                       class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-zinc-700 mb-1">@L["tickets.field.category"]</label>
+                    <select @bind="_category"
+                            class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors">
+                        @foreach (var c in Categories)
+                        {
+                            <option value="@c">@c</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-zinc-700 mb-1">@L["tickets.field.priority"]</label>
+                    <select @bind="_priority"
+                            class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors">
+                        @foreach (var p in Priorities)
+                        {
+                            <option value="@p">@p</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-medium text-zinc-700 mb-1">@L["tickets.field.department"]</label>
+                <select @bind="_department"
+                        class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors">
+                    <option value="">@L["profile.unassigned"]</option>
+                    @foreach (var d in Departments.All)
+                    {
+                        <option value="@d">@d</option>
+                    }
+                </select>
+                <p class="mt-1 text-xs text-zinc-400">@L["tickets.field.department_help"]</p>
+            </div>
+
+            <div>
+                <label class="block text-xs font-medium text-zinc-700 mb-1">@L["tickets.field.description"]</label>
+                <RichTextEditor @ref="_editor" />
+            </div>
+
+            <div class="flex items-center gap-3 pt-2">
+                <button @onclick="HandleSubmit" disabled="@_isBusy"
+                        class="inline-flex items-center justify-center rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                    @if (_isBusy) { <span>@L["tickets.create.creating"]</span> } else { <span>@L["tickets.create.submit"]</span> }
+                </button>
+                <button @onclick="Cancel" disabled="@_isBusy"
+                        class="inline-flex items-center justify-center rounded-md border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                    @L["common.cancel"]
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private static readonly string[] Categories =
+    {
+        "Hardware", "Software", "Network", "Account / Access", "Email", "Printer", "Other"
+    };
+
+    private static readonly string[] Priorities = { "Low", "Medium", "High", "Critical" };
+
+    private string _title = string.Empty;
+    private string _category = "Software";
+    private string _priority = "Medium";
+    private string _department = string.Empty;
+    private string _errorMessage = string.Empty;
+    private bool _isBusy;
+    private RichTextEditor? _editor;
+
+    protected override void OnInitialized()
+    {
+        L.LanguageChanged += OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.LanguageChanged -= OnLanguageChanged;
+
+    private async Task HandleSubmit()
+    {
+        if (_isBusy) return;
+        _errorMessage = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(_title))
+        {
+            _errorMessage = L["tickets.create.title_required"];
+            return;
+        }
+
+        var description = _editor is null ? string.Empty : await _editor.GetContentAsync();
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            _errorMessage = L["tickets.create.description_required"];
+            return;
+        }
+        if (description.Length > 50_000)
+        {
+            _errorMessage = L["tickets.create.description_too_long"];
+            return;
+        }
+
+        _isBusy = true;
+        try
+        {
+            await Logic.CreateTicketAsync(new TicketCreateRequestDto
+            {
+                Title = _title.Trim(),
+                Description = description,
+                Category = _category,
+                Priority = _priority,
+                AssignedDepartment = string.IsNullOrWhiteSpace(_department) ? null : _department
+            });
+            Navigation.NavigateTo("/tickets");
+        }
+        catch
+        {
+            _errorMessage = L["tickets.create.failed"];
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private void Cancel() => Navigation.NavigateTo("/tickets");
+}

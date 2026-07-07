@@ -1,0 +1,28 @@
+## .NET
+**/bin/
+**/obj/
+*.user
+*.suo
+*.userprefs
+*.sln.docstates
+
+## Secrets
+**/Properties/secrets.json
+.env
+
+## IDE
+.vs/
+.vscode/
+.idea/
+*.swp
+*~
+
+## OS
+.DS_Store
+Thumbs.db
+
+## NLog
+logs/
+
+## Environments
+appsettings.*.local.json

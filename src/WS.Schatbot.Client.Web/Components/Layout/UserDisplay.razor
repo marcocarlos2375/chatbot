@@ -1,0 +1,36 @@
+@using WS.Schatbot.Client.Web.Services
+@inject UserStateService UserState
+@inject AuthService AuthSvc
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+
+<div class="flex items-center gap-2">
+    <span class="text-sm text-zinc-600">
+        @(AuthSvc.UserInfo?.Name ?? AuthSvc.UserInfo?.UserName ?? UserState.UserInfo?.Name ?? UserState.UserInfo?.UserName ?? "...")
+    </span>
+    @if (AuthSvc.IsAdmin || UserState.IsAdmin)
+    {
+        <span class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+            Admin
+        </span>
+    }
+    <button @onclick="HandleLogout"
+            class="inline-flex items-center rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-50 transition-colors"
+            title="Sign out">
+        Sign out
+    </button>
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await UserState.EnsureLoadedAsync();
+    }
+
+    private async Task HandleLogout()
+    {
+        UserState.Reset();
+        await AuthSvc.LogoutAsync(JS);
+        Navigation.NavigateTo("/login", forceLoad: true);
+    }
+}

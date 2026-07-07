@@ -1,0 +1,256 @@
+@page "/profile"
+@implements IDisposable
+@using WS.Schatbot.Client.Web.Areas.Auth.Repository
+@using WS.Schatbot.Client.Web.Services
+@using WS.Schatbot.Interface.Constants
+@using WS.Schatbot.Interface.DTO.Auth
+@inject IAuthRepository AuthRepository
+@inject AuthService AuthSvc
+@inject LanguageService L
+@inject IJSRuntime JS
+
+<PageTitle>@L["profile.title"] — @L["nav.brand"]</PageTitle>
+
+<div class="max-w-2xl mx-auto px-4 py-10 space-y-6">
+    <div>
+        <h1 class="text-2xl font-bold text-zinc-900">@L["profile.title"]</h1>
+        <p class="text-sm text-zinc-500 mt-1">@L["profile.subtitle"]</p>
+    </div>
+
+    @if (_loading)
+    {
+        <div class="text-sm text-zinc-500">@L["common.loading"]</div>
+    }
+    else
+    {
+        @* Profile section *@
+        <div class="bg-white border border-zinc-200 rounded-xl shadow-sm p-6">
+            <h2 class="text-base font-semibold text-zinc-900 mb-4">@L["profile.account_info"]</h2>
+
+            @if (!string.IsNullOrEmpty(_profileError))
+            {
+                <div class="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">@_profileError</div>
+            }
+            @if (_profileSuccess)
+            {
+                <div class="mb-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">@L["profile.updated"]</div>
+            }
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-zinc-700 mb-1">@L["auth.email"]</label>
+                    <input type="email" value="@_profile?.Email" readonly
+                           class="block w-full rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-500 cursor-not-allowed" />
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-zinc-700 mb-1">@L["auth.full_name"]</label>
+                    <input @bind="_name" type="text"
+                           class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors" />
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-700 mb-1">@L["profile.role"]</label>
+                        <input @bind="_role" type="text" maxlength="100"
+                               class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-700 mb-1">@L["profile.department"]</label>
+                        <select @bind="_department"
+                                class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors">
+                            <option value="">@L["profile.none"]</option>
+                            @foreach (var d in Departments.All)
+                            {
+                                <option value="@d">@d</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-zinc-700 mb-1">@L["profile.language"]</label>
+                    <select @bind="_language" @bind:after="OnLanguageSelectChanged"
+                            class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors">
+                        <option value="de">🇩🇪 Deutsch</option>
+                        <option value="en">🇬🇧 English</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-zinc-700 mb-1">@L["profile.bio"]</label>
+                    <textarea @bind="_bio" rows="4" maxlength="1000" placeholder="@L["profile.bio_placeholder"]"
+                              class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors resize-y"></textarea>
+                    <p class="mt-1 text-xs text-zinc-400">@(_bio?.Length ?? 0) / 1000</p>
+                </div>
+                <button @onclick="HandleSaveProfile" disabled="@_profileBusy"
+                        class="inline-flex items-center justify-center rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                    @if (_profileBusy) { <span>@L["profile.saving"]</span> } else { <span>@L["profile.save_changes"]</span> }
+                </button>
+            </div>
+        </div>
+
+        @* Password section *@
+        <div class="bg-white border border-zinc-200 rounded-xl shadow-sm p-6">
+            <h2 class="text-base font-semibold text-zinc-900 mb-4">@L["profile.change_password"]</h2>
+
+            @if (!string.IsNullOrEmpty(_passwordError))
+            {
+                <div class="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">@_passwordError</div>
+            }
+            @if (_passwordSuccess)
+            {
+                <div class="mb-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">@L["profile.password_updated"]</div>
+            }
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-zinc-700 mb-1">@L["profile.current_password"]</label>
+                    <input @bind="_currentPassword" type="password" placeholder="••••••••"
+                           class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors" />
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-zinc-700 mb-1">@L["auth.reset.new_password"]</label>
+                    <input @bind="_newPassword" type="password" placeholder="•••••••• (min. 8)"
+                           class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors" />
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-zinc-700 mb-1">@L["profile.confirm_new_password"]</label>
+                    <input @bind="_confirmPassword" type="password" placeholder="••••••••"
+                           class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors" />
+                </div>
+                <button @onclick="HandleChangePassword" disabled="@_passwordBusy"
+                        class="inline-flex items-center justify-center rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                    @if (_passwordBusy) { <span>@L["profile.updating"]</span> } else { <span>@L["profile.update_password"]</span> }
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private ProfileDto? _profile;
+    private bool _loading = true;
+
+    private string _name = string.Empty;
+    private string? _role;
+    private string _department = string.Empty;
+    private string _language = "de";
+    private string? _bio;
+    private string _profileError = string.Empty;
+    private bool _profileSuccess;
+    private bool _profileBusy;
+
+    private string _currentPassword = string.Empty;
+    private string _newPassword = string.Empty;
+    private string _confirmPassword = string.Empty;
+    private string _passwordError = string.Empty;
+    private bool _passwordSuccess;
+    private bool _passwordBusy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.LanguageChanged += OnLanguageChanged;
+        try
+        {
+            _profile = await AuthRepository.GetProfileAsync();
+            _name = _profile.Name;
+            _role = _profile.Role;
+            _department = _profile.Department ?? string.Empty;
+            _language = string.IsNullOrEmpty(_profile.Language) ? "de" : _profile.Language!;
+            _bio = _profile.Bio;
+        }
+        catch
+        {
+            _profileError = L["profile.load_failed"];
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OnLanguageChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.LanguageChanged -= OnLanguageChanged;
+
+    private async Task HandleSaveProfile()
+    {
+        if (_profileBusy) return;
+        _profileError = string.Empty;
+        _profileSuccess = false;
+
+        if (string.IsNullOrWhiteSpace(_name))
+        {
+            _profileError = L["profile.name_required"];
+            return;
+        }
+
+        _profileBusy = true;
+        try
+        {
+            await AuthRepository.UpdateProfileAsync(new UpdateProfileRequestDto
+            {
+                Name = _name.Trim(),
+                Role = _role,
+                Department = string.IsNullOrWhiteSpace(_department) ? null : _department,
+                Bio = _bio,
+                Language = _language
+            });
+            AuthSvc.UpdateName(_name.Trim());
+            _profileSuccess = true;
+        }
+        catch
+        {
+            _profileError = L["profile.update_failed"];
+        }
+        finally
+        {
+            _profileBusy = false;
+        }
+    }
+
+    private async Task HandleChangePassword()
+    {
+        if (_passwordBusy) return;
+        _passwordError = string.Empty;
+        _passwordSuccess = false;
+
+        if (_newPassword.Length < 8)
+        {
+            _passwordError = L["profile.password_min_length"];
+            return;
+        }
+        if (_newPassword != _confirmPassword)
+        {
+            _passwordError = L["profile.passwords_no_match"];
+            return;
+        }
+
+        _passwordBusy = true;
+        try
+        {
+            await AuthRepository.ChangePasswordAsync(new ChangePasswordRequestDto
+            {
+                CurrentPassword = _currentPassword,
+                NewPassword = _newPassword
+            });
+            _passwordSuccess = true;
+            _currentPassword = _newPassword = _confirmPassword = string.Empty;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.BadRequest)
+        {
+            _passwordError = L["profile.current_password_incorrect"];
+        }
+        catch
+        {
+            _passwordError = L["profile.password_update_failed"];
+        }
+        finally
+        {
+            _passwordBusy = false;
+        }
+    }
+
+    private async Task OnLanguageSelectChanged()
+    {
+        // Apply immediately so the UI flips without waiting for Save.
+        await L.SetAsync(_language, JS);
+    }
+}

@@ -1,0 +1,212 @@
+[
+  {
+    "id": "cat-o-ringe",
+    "category": "O-Ringe",
+    "name_en": "O-rings (overview)",
+    "name_de": "O-Ringe (Übersicht)",
+    "summary_en": "Round-section elastomer sealing rings — the most widely used static and dynamic seal. Wallstabe & Schneider supplies them in a broad range of dimensions, materials and special compounds.",
+    "summary_de": "Elastomer-Dichtringe mit rundem Querschnitt — die am weitesten verbreitete statische und dynamische Dichtung. Wallstabe & Schneider liefert sie in vielen Abmessungen, Werkstoffen und Sondercompounds.",
+    "keywords": ["o-ring", "o ring", "dichtring", "elastomer", "round section", "rund"],
+    "industries": ["Automotive", "Industry", "Hydraulics", "Pneumatics", "Medical"]
+  },
+  {
+    "id": "o-ring-standard",
+    "category": "O-Ringe",
+    "name_en": "Standard O-rings (DIN 3771 / AS568)",
+    "name_de": "Standard-O-Ringe (DIN 3771 / AS568)",
+    "summary_en": "Catalogue O-rings in NBR, EPDM, FKM, VMQ and HNBR following international dimensional standards. For most static and slow-dynamic sealing tasks.",
+    "summary_de": "Katalog-O-Ringe in NBR, EPDM, FKM, VMQ und HNBR nach internationalen Maßnormen. Für die meisten statischen und langsam dynamischen Dichtaufgaben.",
+    "keywords": ["DIN 3771", "AS568", "NBR", "EPDM", "FKM", "VMQ", "HNBR", "standard"],
+    "industries": ["Industry", "Automotive", "Hydraulics"]
+  },
+  {
+    "id": "o-ring-special",
+    "category": "O-Ringe",
+    "name_en": "Special-compound O-rings",
+    "name_de": "O-Ringe aus Sondercompounds",
+    "summary_en": "O-rings produced from special elastomer compounds for aggressive media, low temperature, FDA / food contact, or explosive-decompression conditions.",
+    "summary_de": "O-Ringe aus Sondercompounds für aggressive Medien, tiefe Temperaturen, FDA-/Lebensmittelkontakt oder explosionsartige Druckentspannung (ED).",
+    "keywords": ["fda", "food", "lebensmittel", "explosive decompression", "ed", "low temperature", "tieftemperatur"],
+    "industries": ["Medical", "Food", "Chemical", "Oil & Gas"]
+  },
+  {
+    "id": "cat-r-ringe",
+    "category": "R-Ringe",
+    "name_en": "R-rings (overview)",
+    "name_de": "R-Ringe (Übersicht)",
+    "summary_en": "Square- or rectangular-section sealing rings used as static face or radial seals where a larger contact area or a more stable groove fit is needed than an O-ring provides.",
+    "summary_de": "Dichtringe mit quadratischem oder rechteckigem Querschnitt für statische Stirn- oder Radialdichtungen, wenn mehr Auflagefläche oder ein stabilerer Nutsitz gefordert ist als beim O-Ring.",
+    "keywords": ["r-ring", "rectangular", "quadratisch", "rechteckig", "square"],
+    "industries": ["Industry", "Hydraulics"]
+  },
+  {
+    "id": "r-ring-static",
+    "category": "R-Ringe",
+    "name_en": "Static R-rings",
+    "name_de": "Statische R-Ringe",
+    "summary_en": "R-rings for static flange and cover seals with high pressure stability.",
+    "summary_de": "R-Ringe für statische Flansch- und Deckeldichtungen mit hoher Druckstabilität.",
+    "keywords": ["static", "flange", "flansch", "cover", "deckel"],
+    "industries": ["Industry", "Hydraulics"]
+  },
+  {
+    "id": "cat-rahmendichtungen",
+    "category": "Rahmendichtungen",
+    "name_en": "Frame seals (overview)",
+    "name_de": "Rahmendichtungen (Übersicht)",
+    "summary_en": "Closed-loop frame seals — moulded into the shape of the part they seal (rectangular, oval, free-form). Used for housings, control units and access covers.",
+    "summary_de": "Geschlossene Rahmendichtungen — in der Form des abzudichtenden Bauteils gespritzt (rechteckig, oval, frei geformt). Für Gehäuse, Steuergeräte und Wartungsdeckel.",
+    "keywords": ["frame", "rahmen", "housing", "gehäuse", "ecu", "control unit"],
+    "industries": ["Automotive", "Electrical & Electronics", "Control & Regulation"]
+  },
+  {
+    "id": "rahmen-ecu",
+    "category": "Rahmendichtungen",
+    "name_en": "ECU / housing frame seals",
+    "name_de": "Steuergeräte- und Gehäuserahmendichtungen",
+    "summary_en": "Frame seals tailored for electronic control units and electronics housings — IP-rated against dust and water ingress.",
+    "summary_de": "Auf elektronische Steuergeräte und Elektronikgehäuse zugeschnittene Rahmendichtungen — IP-geschützt gegen Staub und Wasser.",
+    "keywords": ["ecu", "ip rating", "electronics", "elektronik", "ip67", "ip68"],
+    "industries": ["Automotive", "Electrical & Electronics"]
+  },
+  {
+    "id": "cat-profildichtungen",
+    "category": "Profildichtungen",
+    "name_en": "Profile seals (overview)",
+    "name_de": "Profildichtungen (Übersicht)",
+    "summary_en": "Extruded or moulded sealing profiles — strip seals, lip seals, U- and H-profiles, sold by the metre or as endless loops.",
+    "summary_de": "Extrudierte oder gespritzte Dichtprofile — Streifen, Lippen, U- und H-Profile, als Meterware oder endlos geschlossen.",
+    "keywords": ["profile", "profil", "extruded", "extrudiert", "strip", "lip"],
+    "industries": ["Building", "Automotive", "Industry"]
+  },
+  {
+    "id": "profil-window",
+    "category": "Profildichtungen",
+    "name_en": "Window / door profile seals",
+    "name_de": "Fenster- und Türprofildichtungen",
+    "summary_en": "Lip and bulb profiles for window frames, doors and enclosures — weather-resistant EPDM.",
+    "summary_de": "Lippen- und Hohlkammerprofile für Fensterrahmen, Türen und Gehäuse — witterungsbeständiges EPDM.",
+    "keywords": ["window", "fenster", "door", "tür", "epdm", "weather"],
+    "industries": ["Building"]
+  },
+  {
+    "id": "cat-praezisionsformteile",
+    "category": "Präzisionsformteile",
+    "name_en": "Precision moulded parts (overview)",
+    "name_de": "Präzisionsformteile (Übersicht)",
+    "summary_en": "Custom-moulded elastomer parts produced from drawings or 3D models — bellows, plugs, grommets, dampers, valves and other shaped components in tight tolerances.",
+    "summary_de": "Kundenspezifische Elastomer-Formteile nach Zeichnung oder 3D-Modell — Bälge, Stopfen, Tüllen, Dämpfer, Ventile und andere geformte Bauteile in engen Toleranzen.",
+    "keywords": ["custom", "kundenspezifisch", "moulded", "geformt", "bellows", "balg", "grommet", "tülle", "damper", "dämpfer"],
+    "industries": ["Automotive", "Industry", "Medical", "Two-Wheel"]
+  },
+  {
+    "id": "form-bellows",
+    "category": "Präzisionsformteile",
+    "name_en": "Bellows and dust boots",
+    "name_de": "Bälge und Manschetten",
+    "summary_en": "Flexible elastomer bellows protecting joints, shafts and actuators from dirt, dust and splash water.",
+    "summary_de": "Elastische Bälge und Manschetten zum Schutz von Gelenken, Wellen und Aktuatoren vor Schmutz, Staub und Spritzwasser.",
+    "keywords": ["bellow", "balg", "dust boot", "manschette", "shaft", "welle", "joint", "gelenk"],
+    "industries": ["Automotive", "Industry", "Two-Wheel"]
+  },
+  {
+    "id": "form-damper",
+    "category": "Präzisionsformteile",
+    "name_en": "Vibration dampers / mounts",
+    "name_de": "Schwingungsdämpfer / Lagerelemente",
+    "summary_en": "Rubber dampers and mounts for vibration isolation and noise reduction in machinery and vehicles.",
+    "summary_de": "Gummidämpfer und Lagerelemente zur Schwingungsisolierung und Geräuschminderung in Maschinen und Fahrzeugen.",
+    "keywords": ["damper", "dämpfer", "vibration", "schwingung", "noise", "geräusch", "mount", "lager"],
+    "industries": ["Automotive", "Industry", "Renewable Energy"]
+  },
+  {
+    "id": "cat-verbundteile",
+    "category": "Verbundteile",
+    "name_en": "Composite parts (overview)",
+    "name_de": "Verbundteile (Übersicht)",
+    "summary_en": "Rubber-to-metal or rubber-to-plastic composite parts — vulcanised onto inserts to combine sealing performance with structural strength.",
+    "summary_de": "Gummi-Metall- oder Gummi-Kunststoff-Verbundteile — auf Einleger anvulkanisiert, um Dichtleistung mit struktureller Festigkeit zu kombinieren.",
+    "keywords": ["composite", "verbund", "rubber to metal", "gummi-metall", "rubber to plastic", "gummi-kunststoff", "bonded"],
+    "industries": ["Automotive", "Industry", "Hydraulics"]
+  },
+  {
+    "id": "verbund-metal",
+    "category": "Verbundteile",
+    "name_en": "Rubber-to-metal bonded parts",
+    "name_de": "Gummi-Metall-Verbundteile",
+    "summary_en": "Sealing or vibration-isolation parts bonded onto stamped, turned or cast metal inserts.",
+    "summary_de": "Dicht- oder Schwingungsisolierungsteile, auf gestanzte, gedrehte oder gegossene Metalleinleger gebunden.",
+    "keywords": ["rubber to metal", "gummi-metall", "bonded", "anvulkanisiert", "insert", "einleger"],
+    "industries": ["Automotive", "Industry"]
+  },
+  {
+    "id": "verbund-plastic",
+    "category": "Verbundteile",
+    "name_en": "Rubber-to-plastic composite parts",
+    "name_de": "Gummi-Kunststoff-Verbundteile",
+    "summary_en": "Elastomer sealing surfaces moulded onto thermoplastic carriers — lightweight, high-volume composite solutions.",
+    "summary_de": "Elastomer-Dichtflächen auf Thermoplast-Träger gespritzt — leichte Verbundlösungen für hohe Stückzahlen.",
+    "keywords": ["rubber to plastic", "gummi-kunststoff", "thermoplastic", "thermoplast"],
+    "industries": ["Automotive", "Electrical & Electronics"]
+  },
+  {
+    "id": "cat-membranen",
+    "category": "Membranen",
+    "name_en": "Diaphragms / membranes (overview)",
+    "name_de": "Membranen (Übersicht)",
+    "summary_en": "Flexible elastomer diaphragms for pressure regulation, flow control, pumps and valves — fabric-reinforced or homogenous.",
+    "summary_de": "Flexible Elastomer-Membranen für Druckregelung, Durchflusssteuerung, Pumpen und Ventile — gewebeverstärkt oder homogen.",
+    "keywords": ["diaphragm", "membrane", "membran", "pump", "pumpe", "valve", "ventil", "pressure", "druck"],
+    "industries": ["Control & Regulation", "Automotive", "Medical", "Building"]
+  },
+  {
+    "id": "membran-fabric",
+    "category": "Membranen",
+    "name_en": "Fabric-reinforced diaphragms",
+    "name_de": "Gewebeverstärkte Membranen",
+    "summary_en": "Diaphragms with woven reinforcement (polyester, polyamide, aramid) for high pressure differentials and long flex life.",
+    "summary_de": "Membranen mit Gewebeverstärkung (Polyester, Polyamid, Aramid) für hohe Druckdifferenzen und lange Lebensdauer unter Wechselbelastung.",
+    "keywords": ["fabric", "gewebe", "reinforced", "verstärkt", "polyester", "polyamide", "aramid"],
+    "industries": ["Control & Regulation", "Automotive"]
+  },
+  {
+    "id": "membran-flat",
+    "category": "Membranen",
+    "name_en": "Flat diaphragms",
+    "name_de": "Flache Membranen",
+    "summary_en": "Homogenous flat diaphragms for small-stroke pressure-regulating applications.",
+    "summary_de": "Homogene Flachmembranen für Druckregelanwendungen mit kleinem Hub.",
+    "keywords": ["flat", "flach", "homogen", "pressure regulator", "druckregler"],
+    "industries": ["Control & Regulation", "Building"]
+  },
+  {
+    "id": "cat-beschichtungen",
+    "category": "Beschichtungen",
+    "name_en": "Coatings (overview)",
+    "name_de": "Beschichtungen (Übersicht)",
+    "summary_en": "Functional coatings applied to sealing elements — low-friction, anti-stick, dry-installation aids, identification/colour coding.",
+    "summary_de": "Funktionsbeschichtungen für Dichtelemente — reibungsmindernd, anti-stick, Montagehilfen, Kennzeichnung/Farbcodierung.",
+    "keywords": ["coating", "beschichtung", "low friction", "reibung", "anti-stick", "dry installation", "trockenmontage"],
+    "industries": ["Automotive", "Industry"]
+  },
+  {
+    "id": "coating-low-friction",
+    "category": "Beschichtungen",
+    "name_en": "Low-friction coatings",
+    "name_de": "Reibungsmindernde Beschichtungen",
+    "summary_en": "PTFE- or graphite-based coatings that reduce break-out and running friction of dynamic seals.",
+    "summary_de": "PTFE- oder graphitbasierte Beschichtungen, die Losbrech- und Laufreibung dynamischer Dichtungen reduzieren.",
+    "keywords": ["ptfe", "graphite", "graphit", "low friction", "reibungsmindernd", "dynamic", "dynamisch"],
+    "industries": ["Automotive", "Hydraulics"]
+  },
+  {
+    "id": "coating-anti-stick",
+    "category": "Beschichtungen",
+    "name_en": "Anti-stick coatings",
+    "name_de": "Anti-Stick-Beschichtungen",
+    "summary_en": "Surface treatments preventing seal adhesion to mating parts after long static storage or stop periods.",
+    "summary_de": "Oberflächenbehandlungen, die das Verkleben der Dichtung am Gegenstück nach langen statischen Lager- oder Stillstandzeiten verhindern.",
+    "keywords": ["anti-stick", "adhesion", "verkleben", "storage", "lager", "static"],
+    "industries": ["Automotive", "Industry"]
+  }
+]

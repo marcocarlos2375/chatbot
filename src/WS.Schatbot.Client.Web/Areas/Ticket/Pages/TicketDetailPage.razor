@@ -1,0 +1,411 @@
+@page "/tickets/{ObjectId:guid}"
+@rendermode InteractiveServer
+@implements IDisposable
+@using WS.Schatbot.Client.Web.Areas.Ticket.Logic
+@using WS.Schatbot.Client.Web.Components
+@using WS.Schatbot.Client.Web.Services
+@using WS.Schatbot.Interface.Constants
+@using WS.Schatbot.Interface.DTO.Ticket
+@inject TicketPageLogic Logic
+@inject AuthService AuthSvc
+@inject UserStateService UserState
+@inject LanguageService L
+@inject NavigationManager Navigation
+
+<PageTitle>@(_ticket?.Title ?? L["tickets.title"])</PageTitle>
+
+<div class="max-w-2xl mx-auto px-4 py-6">
+    @if (_ticket is null)
+    {
+        <p class="text-zinc-500">@L["tickets.detail.not_found"]</p>
+    }
+    else
+    {
+        <div class="flex items-center gap-3 mb-5">
+            <button @onclick="GoBack"
+                    class="inline-flex items-center justify-center rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 transition-colors">
+                <Blazicon Svg="Lucide.ArrowLeft" class="h-4 w-4" />
+            </button>
+            <h1 class="text-xl font-bold text-zinc-900 flex-1 truncate">@_ticket.Title</h1>
+            @if (CanModify && !_isEditing)
+            {
+                <button @onclick="StartEdit"
+                        class="inline-flex items-center gap-2 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 transition-colors">
+                    <Blazicon Svg="Lucide.Pencil" class="h-4 w-4" />
+                    @L["tickets.detail.edit"]
+                </button>
+            }
+        </div>
+
+        @if (!string.IsNullOrEmpty(_editError))
+        {
+            <div class="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">@_editError</div>
+        }
+        @if (_editSuccess)
+        {
+            <div class="mb-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">@L["tickets.detail.updated"]</div>
+        }
+
+        @if (_isEditing)
+        {
+            @* --- Edit mode --- *@
+            <div class="bg-white border border-zinc-200 rounded-lg shadow-sm p-5 space-y-4">
+                <h2 class="text-base font-semibold text-zinc-900">@L["tickets.detail.edit_ticket"]</h2>
+                <div>
+                    <label class="block text-xs font-medium text-zinc-700 mb-1">@L["tickets.field.title"]</label>
+                    <input @bind="_editTitle" type="text" maxlength="500"
+                           class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors" />
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-700 mb-1">@L["tickets.field.category"]</label>
+                        <select @bind="_editCategory"
+                                class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors">
+                            @foreach (var c in Categories)
+                            {
+                                <option value="@c">@c</option>
+                            }
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-700 mb-1">@L["tickets.field.priority"]</label>
+                        <select @bind="_editPriority"
+                                class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors">
+                            @foreach (var p in Priorities)
+                            {
+                                <option value="@p">@p</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-zinc-700 mb-1">@L["tickets.field.department"]</label>
+                    <select @bind="_editDepartment"
+                            class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors">
+                        <option value="">@L["profile.unassigned"]</option>
+                        @foreach (var d in Departments.All)
+                        {
+                            <option value="@d">@d</option>
+                        }
+                    </select>
+                    <p class="mt-1 text-xs text-zinc-400">@L["tickets.field.department_help"]</p>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-zinc-700 mb-1">@L["tickets.field.description"]</label>
+                    <RichTextEditor @ref="_editor" Value="@_ticket.Description" />
+                </div>
+                <div class="flex items-center gap-3 pt-1">
+                    <button @onclick="SaveEdit" disabled="@_editBusy"
+                            class="inline-flex items-center justify-center rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                        @if (_editBusy) { <span>@L["tickets.detail.saving"]</span> } else { <span>@L["tickets.detail.save"]</span> }
+                    </button>
+                    <button @onclick="CancelEdit" disabled="@_editBusy"
+                            class="inline-flex items-center justify-center rounded-md border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                        @L["common.cancel"]
+                    </button>
+                </div>
+            </div>
+        }
+        else
+        {
+            @* --- Read view --- *@
+            <div class="bg-white border border-zinc-200 rounded-lg shadow-sm p-5 space-y-4">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-zinc-400 mb-1">@L["tickets.field.category"]</p>
+                        <p class="text-sm text-zinc-900">@_ticket.Category</p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-zinc-400 mb-1">@L["tickets.field.priority"]</p>
+                        <p class="text-sm text-zinc-900">@_ticket.Priority</p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-zinc-400 mb-1">@L["tickets.field.status"]</p>
+                        @if (CanModify)
+                        {
+                            <select @bind="_editStatus" @bind:after="OnStatusChanged" disabled="@_statusBusy"
+                                    class="block rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors">
+                                @foreach (var s in StatusValues)
+                                {
+                                    <option value="@s">@LocalizedStatus(s)</option>
+                                }
+                            </select>
+                        }
+                        else
+                        {
+                            <TicketStatusBadge Status="@_ticket.Status" />
+                        }
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-zinc-400 mb-1">@L["tickets.field.created_by"]</p>
+                        <p class="text-sm text-zinc-900">@_ticket.CreatedBy</p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-zinc-400 mb-1">@L["tickets.field.assigned"]</p>
+                        @if (!string.IsNullOrEmpty(_ticket.AssignedDepartment) || !string.IsNullOrEmpty(_ticket.AssignedToEmail))
+                        {
+                            <p class="text-sm text-zinc-900">
+                                @(_ticket.AssignedDepartment ?? "—")
+                                @if (!string.IsNullOrEmpty(_ticket.AssignedToEmail))
+                                {
+                                    <span class="text-zinc-500"> · @_ticket.AssignedToEmail</span>
+                                }
+                            </p>
+                        }
+                        else
+                        {
+                            <p class="text-sm text-zinc-400 italic">@L["profile.unassigned"]</p>
+                        }
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-zinc-400 mb-1">OCQ ID</p>
+                        <p class="text-sm text-zinc-900">@(_ticket.OcqTicketId ?? "—")</p>
+                    </div>
+                </div>
+                <hr class="border-zinc-100" />
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-zinc-400 mb-1">@L["tickets.field.description"]</p>
+                    <div class="tiptap-content text-sm text-zinc-700">
+                        @if (LooksLikeHtml(_ticket.Description))
+                        {
+                            @((MarkupString)_ticket.Description)
+                        }
+                        else
+                        {
+                            <p class="whitespace-pre-wrap">@_ticket.Description</p>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (UserState.IsAdmin && !_isEditing)
+        {
+            <div class="bg-white border border-zinc-200 rounded-lg shadow-sm p-5 mt-5 space-y-4">
+                <div>
+                    <h2 class="text-base font-semibold text-zinc-900">@L["tickets.detail.manage_assignment"]</h2>
+                    <p class="text-xs text-zinc-500 mt-0.5">@L["tickets.detail.admins_hint"]</p>
+                </div>
+
+                @if (!string.IsNullOrEmpty(_assignError))
+                {
+                    <div class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">@_assignError</div>
+                }
+                @if (_assignSuccess)
+                {
+                    <div class="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">@L["tickets.detail.assignment_updated"]</div>
+                }
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-700 mb-1">@L["profile.department"]</label>
+                        <select @bind="_editDepartment"
+                                class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors">
+                            <option value="">@L["profile.unassigned"]</option>
+                            @foreach (var d in Departments.All)
+                            {
+                                <option value="@d">@d</option>
+                            }
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-700 mb-1">@L["tickets.detail.assignee_email"]</label>
+                        <input @bind="_editAssigneeEmail" type="email" placeholder="someone@wallstabe-schneider.de"
+                               class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors" />
+                    </div>
+                </div>
+                <button @onclick="SaveAssignment" disabled="@_assignBusy"
+                        class="inline-flex items-center justify-center rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                    @if (_assignBusy) { <span>@L["profile.saving"]</span> } else { <span>@L["tickets.detail.save_assignment"]</span> }
+                </button>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public Guid ObjectId { get; set; }
+
+    private static readonly string[] Categories =
+    {
+        "Hardware", "Software", "Network", "Account / Access", "Email", "Printer", "Other"
+    };
+    private static readonly string[] Priorities = { "Low", "Medium", "High", "Critical" };
+    private static readonly string[] StatusValues = { "Open", "In Progress", "Resolved", "Closed" };
+
+    private WS.Schatbot.Client.Web.Areas.Ticket.Model.TicketViewModel? _ticket;
+
+    // Edit state
+    private bool _isEditing;
+    private string _editTitle = string.Empty;
+    private string _editCategory = "Software";
+    private string _editPriority = "Medium";
+    private RichTextEditor? _editor;
+    private bool _editBusy;
+    private string _editError = string.Empty;
+    private bool _editSuccess;
+
+    // Status
+    private string _editStatus = "Open";
+    private bool _statusBusy;
+
+    // Assignment (admin section)
+    private string _editDepartment = string.Empty;
+    private string _editAssigneeEmail = string.Empty;
+    private string _assignError = string.Empty;
+    private bool _assignSuccess;
+    private bool _assignBusy;
+
+    private bool CanModify =>
+        UserState.IsAdmin
+        || string.Equals(_ticket?.CreatedBy, AuthSvc.UserInfo?.Email, StringComparison.OrdinalIgnoreCase);
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.LanguageChanged += OnLanguageChanged;
+        await UserState.EnsureLoadedAsync();
+    }
+
+    private void OnLanguageChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.LanguageChanged -= OnLanguageChanged;
+
+    protected override void OnParametersSet()
+    {
+        _ticket = Logic.Tickets.FirstOrDefault(t => t.ObjectId == ObjectId);
+        if (_ticket is not null)
+        {
+            _editStatus = _ticket.Status;
+            _editDepartment = _ticket.AssignedDepartment ?? string.Empty;
+            _editAssigneeEmail = _ticket.AssignedToEmail ?? string.Empty;
+        }
+    }
+
+    private void GoBack() => Navigation.NavigateTo("/tickets");
+
+    private string LocalizedStatus(string status) => status switch
+    {
+        "Open" => L["tickets.status.open"],
+        "In Progress" => L["tickets.status.in_progress"],
+        "Resolved" => L["tickets.status.resolved"],
+        "Closed" => L["tickets.status.closed"],
+        _ => status
+    };
+
+    private void StartEdit()
+    {
+        if (_ticket is null) return;
+        _editTitle = _ticket.Title;
+        _editCategory = _ticket.Category;
+        _editPriority = _ticket.Priority;
+        _editDepartment = _ticket.AssignedDepartment ?? string.Empty;
+        _editError = string.Empty;
+        _editSuccess = false;
+        _isEditing = true;
+    }
+
+    private void CancelEdit()
+    {
+        _isEditing = false;
+        _editError = string.Empty;
+    }
+
+    private async Task SaveEdit()
+    {
+        if (_editBusy || _ticket is null) return;
+        _editError = string.Empty;
+        _editSuccess = false;
+
+        if (string.IsNullOrWhiteSpace(_editTitle))
+        {
+            _editError = L["tickets.create.title_required"];
+            return;
+        }
+
+        var description = _editor is null ? _ticket.Description : await _editor.GetContentAsync();
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            _editError = L["tickets.create.description_required"];
+            return;
+        }
+
+        _editBusy = true;
+        try
+        {
+            await Logic.UpdateAsync(_ticket.ObjectId, new TicketUpdateRequestDto
+            {
+                Title = _editTitle.Trim(),
+                Description = description,
+                Category = _editCategory,
+                Priority = _editPriority,
+                AssignedDepartment = string.IsNullOrWhiteSpace(_editDepartment) ? null : _editDepartment
+            });
+            _editSuccess = true;
+            _isEditing = false;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Forbidden)
+        {
+            _editError = L["tickets.detail.no_permission"];
+        }
+        catch
+        {
+            _editError = L["tickets.detail.update_failed"];
+        }
+        finally
+        {
+            _editBusy = false;
+        }
+    }
+
+    private async Task OnStatusChanged()
+    {
+        if (_statusBusy || _ticket is null || _editStatus == _ticket.Status) return;
+        _statusBusy = true;
+        _editError = string.Empty;
+        try
+        {
+            await Logic.UpdateStatusAsync(_ticket.ObjectId, _editStatus);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Forbidden)
+        {
+            _editError = L["tickets.detail.no_permission"];
+            _editStatus = _ticket.Status; // revert dropdown
+        }
+        catch
+        {
+            _editError = L["tickets.detail.update_failed"];
+            _editStatus = _ticket.Status;
+        }
+        finally
+        {
+            _statusBusy = false;
+        }
+    }
+
+    private async Task SaveAssignment()
+    {
+        if (_assignBusy || _ticket is null) return;
+        _assignError = string.Empty;
+        _assignSuccess = false;
+        _assignBusy = true;
+        try
+        {
+            await Logic.UpdateAssignmentAsync(
+                _ticket.ObjectId,
+                string.IsNullOrWhiteSpace(_editDepartment) ? null : _editDepartment,
+                string.IsNullOrWhiteSpace(_editAssigneeEmail) ? null : _editAssigneeEmail.Trim());
+            _assignSuccess = true;
+        }
+        catch
+        {
+            _assignError = L["tickets.detail.assignment_save_failed"];
+        }
+        finally
+        {
+            _assignBusy = false;
+        }
+    }
+
+    private static bool LooksLikeHtml(string? text) =>
+        !string.IsNullOrWhiteSpace(text) && text.TrimStart().StartsWith('<');
+}

@@ -1,0 +1,33 @@
+@using WS.Schatbot.Client.Web.Areas.Ticket.Model
+
+<div class="bg-white border border-zinc-200 rounded-lg shadow-sm overflow-hidden flex flex-col">
+    <div class="flex items-start justify-between px-4 pt-4 pb-2 gap-2">
+        <div class="min-w-0">
+            <p class="font-semibold text-zinc-900 text-sm truncate">@Ticket.Title</p>
+            @if (ShowCreatedBy && !string.IsNullOrEmpty(Ticket.CreatedBy))
+            {
+                <p class="text-xs text-zinc-500 mt-0.5">by @Ticket.CreatedBy</p>
+            }
+        </div>
+        <TicketStatusBadge Status="@Ticket.Status" />
+    </div>
+    <div class="px-4 pb-3 flex-1">
+        <p class="text-xs text-zinc-500">@Ticket.Category · @Ticket.Priority</p>
+        @if (!string.IsNullOrEmpty(Ticket.AssignedDepartment))
+        {
+            <p class="text-xs text-zinc-500 mt-0.5">→ @Ticket.AssignedDepartment</p>
+        }
+        <p class="text-xs text-zinc-400 mt-0.5">@Ticket.CreatedAt.ToString("yyyy-MM-dd HH:mm")</p>
+    </div>
+    <div class="px-4 py-2 border-t border-zinc-100">
+        <a href="/tickets/@Ticket.ObjectId"
+           class="text-sm font-medium text-zinc-700 hover:text-zinc-900 transition-colors">
+            View details →
+        </a>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public TicketViewModel Ticket { get; set; } = null!;
+    [Parameter] public bool ShowCreatedBy { get; set; }
+}

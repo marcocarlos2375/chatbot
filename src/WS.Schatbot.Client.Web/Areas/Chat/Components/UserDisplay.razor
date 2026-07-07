@@ -1,0 +1,23 @@
+@inject IHttpClientFactory HttpClientFactory
+@using WS.Schatbot.Interface.DTO.User
+
+<span class="text-sm text-zinc-300">
+    @(_userInfo?.Name ?? _userInfo?.UserName ?? "Loading...")
+</span>
+
+@code {
+    private UserInfoDto? _userInfo;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var client = HttpClientFactory.CreateClient("SchatbotApi");
+            _userInfo = await client.GetFromJsonAsync<UserInfoDto>("api/user/me");
+        }
+        catch
+        {
+            _userInfo = new UserInfoDto { UserName = "Unknown" };
+        }
+    }
+}

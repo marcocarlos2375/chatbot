@@ -1,0 +1,21 @@
+@using Markdig
+@using Microsoft.AspNetCore.Components
+
+<div class="markdown-body">@((MarkupString)_html)</div>
+
+@code {
+    [Parameter, EditorRequired] public string Content { get; set; } = string.Empty;
+
+    private string _html = string.Empty;
+
+    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
+        .UseAdvancedExtensions()
+        .Build();
+
+    protected override void OnParametersSet()
+    {
+        _html = string.IsNullOrEmpty(Content)
+            ? string.Empty
+            : Markdown.ToHtml(Content, Pipeline);
+    }
+}

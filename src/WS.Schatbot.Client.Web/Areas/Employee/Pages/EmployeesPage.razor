@@ -1,0 +1,146 @@
+@page "/employees"
+@implements IDisposable
+@using WS.Schatbot.Client.Web.Areas.Employee.Repository
+@using WS.Schatbot.Client.Web.Services
+@using WS.Schatbot.Interface.Constants
+@using WS.Schatbot.Interface.DTO.User
+@inject IEmployeeRepository EmployeeRepository
+@inject LanguageService L
+
+<PageTitle>@L["employees.title"] — @L["nav.brand"]</PageTitle>
+
+<div class="max-w-5xl mx-auto px-4 py-6">
+    <div class="flex items-center gap-3 mb-5">
+        <h1 class="text-xl font-bold text-zinc-900">@L["employees.title"]</h1>
+        <span class="text-sm text-zinc-500">@(L.T("employees.count", _filtered.Count, _employees.Count))</span>
+        <div class="flex-1"></div>
+
+        <div class="relative">
+            <span class="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-zinc-400">
+                <Blazicon Svg="Lucide.Search" class="h-4 w-4" />
+            </span>
+            <input @bind="_search" @bind:event="oninput"
+                   placeholder="@L["employees.search_placeholder"]"
+                   class="block rounded-md border border-zinc-300 bg-white pl-8 pr-3 py-2 text-sm placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 w-64" />
+        </div>
+
+        <select @bind="_departmentFilter"
+                class="rounded-md border border-zinc-300 bg-white px-2.5 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900">
+            <option value="">@L["employees.all_departments"]</option>
+            @foreach (var d in Departments.All)
+            {
+                <option value="@d">@d</option>
+            }
+            <option value="__none__">@L["employees.no_department"]</option>
+        </select>
+    </div>
+
+    @if (_loading)
+    {
+        <p class="text-sm text-zinc-500">@L["common.loading"]</p>
+    }
+    else if (!string.IsNullOrEmpty(_error))
+    {
+        <p class="text-sm text-red-600">@_error</p>
+    }
+    else if (_filtered.Count == 0)
+    {
+        <p class="text-sm text-zinc-500">@L["employees.none"]</p>
+    }
+    else
+    {
+        <div class="bg-white border border-zinc-200 rounded-xl shadow-sm overflow-hidden">
+            <table class="w-full text-sm">
+                <thead class="bg-zinc-50 text-xs uppercase text-zinc-500">
+                    <tr>
+                        <th class="text-left px-4 py-2.5 font-semibold">@L["employees.col.name"]</th>
+                        <th class="text-left px-4 py-2.5 font-semibold">@L["employees.col.email"]</th>
+                        <th class="text-left px-4 py-2.5 font-semibold">@L["employees.col.role"]</th>
+                        <th class="text-left px-4 py-2.5 font-semibold">@L["employees.col.department"]</th>
+                        <th class="text-left px-4 py-2.5 font-semibold w-16">@L["employees.col.admin"]</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-zinc-100">
+                    @foreach (var e in _filtered)
+                    {
+                        <tr class="hover:bg-zinc-50/50">
+                            <td class="px-4 py-3">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="h-7 w-7 shrink-0 rounded-full bg-zinc-200 text-zinc-700 flex items-center justify-center text-xs font-semibold">
+                                        @GetInitials(e.Name)
+                                    </div>
+                                    <span class="font-medium text-zinc-900">@e.Name</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-3 text-zinc-600">@e.Email</td>
+                            <td class="px-4 py-3 text-zinc-600">@(e.Role ?? "—")</td>
+                            <td class="px-4 py-3">
+                                @if (!string.IsNullOrEmpty(e.Department))
+                                {
+                                    <span class="inline-flex items-center rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700">@e.Department</span>
+                                }
+                                else
+                                {
+                                    <span class="text-zinc-400">—</span>
+                                }
+                            </td>
+                            <td class="px-4 py-3">
+                                @if (e.IsAdmin)
+                                {
+                                    <span class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">@L["common.admin"]</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private List<EmployeeDto> _employees = new();
+    private string _search = string.Empty;
+    private string _departmentFilter = string.Empty;
+    private bool _loading = true;
+    private string _error = string.Empty;
+
+    private List<EmployeeDto> _filtered => _employees
+        .Where(e => string.IsNullOrEmpty(_departmentFilter)
+                    || (_departmentFilter == "__none__" && string.IsNullOrEmpty(e.Department))
+                    || string.Equals(e.Department, _departmentFilter, StringComparison.Ordinal))
+        .Where(e => string.IsNullOrWhiteSpace(_search)
+                    || e.Name.Contains(_search, StringComparison.OrdinalIgnoreCase)
+                    || e.Email.Contains(_search, StringComparison.OrdinalIgnoreCase)
+                    || (e.Role ?? string.Empty).Contains(_search, StringComparison.OrdinalIgnoreCase))
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.LanguageChanged += OnLanguageChanged;
+        try
+        {
+            _employees = (await EmployeeRepository.GetAllAsync()).ToList();
+        }
+        catch
+        {
+            _error = L["employees.load_failed"];
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OnLanguageChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.LanguageChanged -= OnLanguageChanged;
+
+    private static string GetInitials(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "?";
+        var parts = name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 1) return parts[0][..Math.Min(2, parts[0].Length)].ToUpperInvariant();
+        return $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant();
+    }
+}

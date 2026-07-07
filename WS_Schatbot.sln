@@ -1,0 +1,57 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{B2DA3654-0D5C-48E1-9A42-F5ECC92A8F97}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WS.Schatbot.Interface", "src\WS.Schatbot.Interface\WS.Schatbot.Interface.csproj", "{5540F54C-2E9A-4F96-B3FD-CB0B6D8DB81A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WS.Schatbot.Service.Web", "src\WS.Schatbot.Service.Web\WS.Schatbot.Service.Web.csproj", "{5991C796-89C4-4FA6-9E13-19F6BB8CD73D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WS.Schatbot.Client.Web", "src\WS.Schatbot.Client.Web\WS.Schatbot.Client.Web.csproj", "{B4D278A6-E171-4222-81ED-48890912046A}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{17C67B80-A30B-41A6-BABD-857C605DAFD5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WS.Schatbot.Service.Web.Tests", "tests\WS.Schatbot.Service.Web.Tests\WS.Schatbot.Service.Web.Tests.csproj", "{2DB6778E-7781-4372-BEDD-D06D94E75776}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WS.Schatbot.Client.Web.Tests", "tests\WS.Schatbot.Client.Web.Tests\WS.Schatbot.Client.Web.Tests.csproj", "{968949CA-39C2-4921-AF74-5858780EC650}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{5540F54C-2E9A-4F96-B3FD-CB0B6D8DB81A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5540F54C-2E9A-4F96-B3FD-CB0B6D8DB81A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5540F54C-2E9A-4F96-B3FD-CB0B6D8DB81A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5540F54C-2E9A-4F96-B3FD-CB0B6D8DB81A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5991C796-89C4-4FA6-9E13-19F6BB8CD73D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5991C796-89C4-4FA6-9E13-19F6BB8CD73D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5991C796-89C4-4FA6-9E13-19F6BB8CD73D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5991C796-89C4-4FA6-9E13-19F6BB8CD73D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B4D278A6-E171-4222-81ED-48890912046A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B4D278A6-E171-4222-81ED-48890912046A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B4D278A6-E171-4222-81ED-48890912046A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B4D278A6-E171-4222-81ED-48890912046A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2DB6778E-7781-4372-BEDD-D06D94E75776}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2DB6778E-7781-4372-BEDD-D06D94E75776}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2DB6778E-7781-4372-BEDD-D06D94E75776}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2DB6778E-7781-4372-BEDD-D06D94E75776}.Release|Any CPU.Build.0 = Release|Any CPU
+		{968949CA-39C2-4921-AF74-5858780EC650}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{968949CA-39C2-4921-AF74-5858780EC650}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{968949CA-39C2-4921-AF74-5858780EC650}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{968949CA-39C2-4921-AF74-5858780EC650}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{5540F54C-2E9A-4F96-B3FD-CB0B6D8DB81A} = {B2DA3654-0D5C-48E1-9A42-F5ECC92A8F97}
+		{5991C796-89C4-4FA6-9E13-19F6BB8CD73D} = {B2DA3654-0D5C-48E1-9A42-F5ECC92A8F97}
+		{B4D278A6-E171-4222-81ED-48890912046A} = {B2DA3654-0D5C-48E1-9A42-F5ECC92A8F97}
+		{2DB6778E-7781-4372-BEDD-D06D94E75776} = {17C67B80-A30B-41A6-BABD-857C605DAFD5}
+		{968949CA-39C2-4921-AF74-5858780EC650} = {17C67B80-A30B-41A6-BABD-857C605DAFD5}
+	EndGlobalSection
+EndGlobal

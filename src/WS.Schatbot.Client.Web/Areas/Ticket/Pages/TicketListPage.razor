@@ -1,0 +1,75 @@
+@page "/tickets"
+@rendermode InteractiveServer
+@implements IDisposable
+@using WS.Schatbot.Client.Web.Areas.Ticket.Logic
+@using WS.Schatbot.Client.Web.Areas.Ticket.Components
+@using WS.Schatbot.Client.Web.Areas.Ticket.Model
+@using WS.Schatbot.Client.Web.Services
+@inject TicketPageLogic Logic
+@inject UserStateService UserState
+@inject LanguageService L
+
+<PageTitle>@(UserState.IsAdmin ? L["tickets.all"] : L["tickets.mine"])</PageTitle>
+
+<div class="max-w-6xl mx-auto px-4 py-6">
+    <div class="flex items-center gap-3 mb-5">
+        <h1 class="text-xl font-bold text-zinc-900">@(UserState.IsAdmin ? L["tickets.all"] : L["tickets.mine"])</h1>
+        <div class="flex-1"></div>
+        @if (UserState.IsAdmin)
+        {
+            <div class="relative">
+                <span class="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-zinc-400">
+                    <Blazicon Svg="Lucide.ListFilter" class="h-4 w-4" />
+                </span>
+                <input @bind="_userFilter" @bind:event="oninput"
+                       placeholder="@L["tickets.filter_user"]"
+                       class="block rounded-md border border-zinc-300 bg-white pl-8 pr-3 py-2 text-sm placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 w-52" />
+            </div>
+        }
+        <a href="/tickets/create"
+           class="inline-flex items-center gap-2 rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 transition-colors">
+            <Blazicon Svg="Lucide.Plus" class="h-4 w-4" />
+            @L["tickets.new"]
+        </a>
+    </div>
+
+    @if (Logic.IsLoading)
+    {
+        <div class="h-1 w-full overflow-hidden rounded-full bg-zinc-200">
+            <div class="h-full bg-zinc-900 rounded-full progress-bar-animated"></div>
+        </div>
+    }
+    else if (!FilteredTickets.Any())
+    {
+        <p class="text-zinc-500 text-sm">@L["tickets.none"]</p>
+    }
+    else
+    {
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            @foreach (var ticket in FilteredTickets)
+            {
+                <TicketCard Ticket="ticket" ShowCreatedBy="UserState.IsAdmin" />
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private string _userFilter = string.Empty;
+
+    private IEnumerable<TicketViewModel> FilteredTickets => string.IsNullOrWhiteSpace(_userFilter)
+        ? Logic.Tickets
+        : Logic.Tickets.Where(t => t.CreatedBy.Contains(_userFilter, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        Logic.StateChanged += () => InvokeAsync(StateHasChanged);
+        L.LanguageChanged += OnLanguageChanged;
+        await UserState.EnsureLoadedAsync();
+        await Logic.LoadTicketsAsync();
+    }
+
+    private void OnLanguageChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.LanguageChanged -= OnLanguageChanged;
+}

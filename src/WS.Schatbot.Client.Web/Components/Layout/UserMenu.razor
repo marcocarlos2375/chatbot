@@ -1,0 +1,124 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using WS.Schatbot.Client.Web.Services
+@implements IDisposable
+@inject AuthService AuthSvc
+@inject LanguageService L
+@inject UserStateService UserState
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+
+<div class="relative px-2 pb-2 pt-2 border-t border-zinc-800">
+    @if (_open)
+    {
+        <div class="absolute bottom-full left-2 right-2 mb-2 rounded-md bg-zinc-800 border border-zinc-700 shadow-lg py-1 text-sm overflow-hidden z-50">
+            <button @onclick="GoProfile"
+                    class="w-full text-left px-3 py-2 flex items-center gap-2 text-zinc-200 hover:bg-zinc-700 transition-colors">
+                <Blazicon Svg="Lucide.User" class="h-4 w-4" />
+                @L["common.profile"]
+            </button>
+            <div class="border-t border-zinc-700 my-1"></div>
+            <div class="px-3 pt-1 pb-0.5 text-[10px] uppercase tracking-wider text-zinc-500">@L["common.language"]</div>
+            <button @onclick="@(() => SetLanguage("de"))"
+                    class="w-full text-left px-3 py-1.5 flex items-center gap-2 text-zinc-200 hover:bg-zinc-700 transition-colors">
+                <span class="text-base leading-none">🇩🇪</span>
+                <span>Deutsch</span>
+                @if (L.CurrentLanguage == "de")
+                {
+                    <Blazicon Svg="Lucide.Check" class="ml-auto h-4 w-4 text-emerald-400" />
+                }
+            </button>
+            <button @onclick="@(() => SetLanguage("en"))"
+                    class="w-full text-left px-3 py-1.5 flex items-center gap-2 text-zinc-200 hover:bg-zinc-700 transition-colors">
+                <span class="text-base leading-none">🇬🇧</span>
+                <span>English</span>
+                @if (L.CurrentLanguage == "en")
+                {
+                    <Blazicon Svg="Lucide.Check" class="ml-auto h-4 w-4 text-emerald-400" />
+                }
+            </button>
+            <div class="border-t border-zinc-700 my-1"></div>
+            <button @onclick="HandleLogout"
+                    class="w-full text-left px-3 py-2 flex items-center gap-2 text-zinc-200 hover:bg-zinc-700 transition-colors">
+                <Blazicon Svg="Lucide.LogOut" class="h-4 w-4" />
+                @L["common.sign_out"]
+            </button>
+        </div>
+    }
+
+    <button @onclick="Toggle"
+            class="w-full flex items-center gap-3 rounded-md px-2 py-2 text-zinc-100 hover:bg-zinc-800 transition-colors text-left">
+        <div class="h-8 w-8 shrink-0 rounded-full bg-zinc-700 text-white flex items-center justify-center text-xs font-semibold">
+            @GetInitials(DisplayName)
+        </div>
+        <div class="min-w-0 flex-1">
+            <div class="truncate text-sm font-medium leading-tight">@DisplayName</div>
+            @if (IsAdmin)
+            {
+                <div class="text-xs text-amber-400 leading-tight">@L["common.admin"]</div>
+            }
+            else
+            {
+                <div class="truncate text-xs text-zinc-400 leading-tight">@(AuthSvc.UserInfo?.Email ?? "")</div>
+            }
+        </div>
+        <Blazicon Svg="Lucide.ChevronUp" class="@($"h-4 w-4 text-zinc-400 transition-transform {(_open ? "rotate-180" : "")}")" />
+    </button>
+</div>
+
+@code {
+    private bool _open;
+
+    private string DisplayName =>
+        AuthSvc.UserInfo?.Name
+        ?? AuthSvc.UserInfo?.UserName
+        ?? UserState.UserInfo?.Name
+        ?? UserState.UserInfo?.UserName
+        ?? "…";
+
+    private bool IsAdmin => AuthSvc.IsAdmin || UserState.IsAdmin;
+
+    protected override async Task OnInitializedAsync()
+    {
+        AuthSvc.AuthenticationStateChanged += OnAuthChanged;
+        L.LanguageChanged += OnLanguageChanged;
+        await UserState.EnsureLoadedAsync();
+    }
+
+    private void OnAuthChanged(Task<AuthenticationState> _) => InvokeAsync(StateHasChanged);
+    private void OnLanguageChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        AuthSvc.AuthenticationStateChanged -= OnAuthChanged;
+        L.LanguageChanged -= OnLanguageChanged;
+    }
+
+    private void Toggle() => _open = !_open;
+
+    private async Task SetLanguage(string language)
+    {
+        await L.SetAsync(language, JS);
+    }
+
+    private void GoProfile()
+    {
+        _open = false;
+        Navigation.NavigateTo("/profile");
+    }
+
+    private async Task HandleLogout()
+    {
+        _open = false;
+        UserState.Reset();
+        await AuthSvc.LogoutAsync(JS);
+        Navigation.NavigateTo("/login", forceLoad: true);
+    }
+
+    private static string GetInitials(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name == "…") return "?";
+        var parts = name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 1) return parts[0][..Math.Min(2, parts[0].Length)].ToUpperInvariant();
+        return $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant();
+    }
+}

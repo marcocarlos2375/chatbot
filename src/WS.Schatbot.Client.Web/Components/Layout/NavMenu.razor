@@ -1,0 +1,67 @@
+@using WS.Schatbot.Client.Web.Services
+@implements IDisposable
+@inject UserStateService UserState
+@inject LanguageService L
+
+<nav class="flex flex-col gap-0.5 px-2">
+    <NavLink href="/chat"
+             class="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
+             activeClass="bg-zinc-800 text-white">
+        <Blazicon Svg="Lucide.MessageSquare" class="h-4 w-4 shrink-0" />
+        @L["nav.chat"]
+    </NavLink>
+    <NavLink href="/tickets"
+             class="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
+             activeClass="bg-zinc-800 text-white">
+        <Blazicon Svg="Lucide.Ticket" class="h-4 w-4 shrink-0" />
+        @L["nav.tickets"]
+    </NavLink>
+    <NavLink href="/kb"
+             class="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
+             activeClass="bg-zinc-800 text-white">
+        <Blazicon Svg="Lucide.BookOpen" class="h-4 w-4 shrink-0" />
+        @L["nav.kb"]
+    </NavLink>
+    <NavLink href="/employees"
+             class="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
+             activeClass="bg-zinc-800 text-white">
+        <Blazicon Svg="Lucide.Users" class="h-4 w-4 shrink-0" />
+        @L["nav.employees"]
+    </NavLink>
+
+    @if (UserState.IsAdmin)
+    {
+        <hr class="my-2 border-zinc-700" />
+        <p class="px-3 py-1 text-xs font-semibold uppercase tracking-wider text-zinc-500">@L["nav.administration"]</p>
+        <NavLink href="/admin/users"
+                 class="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
+                 activeClass="bg-zinc-800 text-white">
+            <Blazicon Svg="Lucide.Users" class="h-4 w-4 shrink-0" />
+            @L["nav.user_management"]
+        </NavLink>
+        <NavLink href="/admin/systemprompt"
+                 class="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
+                 activeClass="bg-zinc-800 text-white">
+            <Blazicon Svg="Lucide.Brain" class="h-4 w-4 shrink-0" />
+            @L["nav.system_prompts"]
+        </NavLink>
+        <NavLink href="/admin/documents"
+                 class="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
+                 activeClass="bg-zinc-800 text-white">
+            <Blazicon Svg="Lucide.FileText" class="h-4 w-4 shrink-0" />
+            @L["nav.documents"]
+        </NavLink>
+    }
+</nav>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        L.LanguageChanged += OnLanguageChanged;
+        await UserState.EnsureLoadedAsync();
+    }
+
+    private void OnLanguageChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.LanguageChanged -= OnLanguageChanged;
+}

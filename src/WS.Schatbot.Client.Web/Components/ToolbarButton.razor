@@ -1,0 +1,18 @@
+@* Toolbar button — rendered as plain HTML with data attributes. The actual click
+   handler is attached by tiptap.js after the editor initializes, so we never lose
+   the editor's selection through Blazor's SignalR roundtrip. *@
+
+<button type="button"
+        data-tiptap-action="@Action"
+        data-tiptap-level="@(Level?.ToString() ?? "")"
+        title="@Title"
+        class="inline-flex h-7 w-7 items-center justify-center rounded text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 transition-colors">
+    @ChildContent
+</button>
+
+@code {
+    [Parameter] public string Title { get; set; } = string.Empty;
+    [Parameter] public string Action { get; set; } = string.Empty;
+    [Parameter] public int? Level { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -1,0 +1,158 @@
+@page "/admin/documents"
+@rendermode InteractiveServer
+@using WS.Schatbot.Client.Web.Areas.Admin.Logic
+@inject RagDocumentPageLogic Logic
+
+<PageTitle>Document Management (RAG)</PageTitle>
+
+<div class="max-w-6xl mx-auto px-4 py-6">
+    <h1 class="text-xl font-bold text-zinc-900 mb-5">Document Management (RAG)</h1>
+
+    @if (!string.IsNullOrEmpty(Logic.ErrorMessage))
+    {
+        <div class="flex items-start gap-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 mb-4">
+            @Logic.ErrorMessage
+        </div>
+    }
+
+    @* Upload card *@
+    <div class="bg-white border border-zinc-200 rounded-lg shadow-sm p-4 mb-5">
+        <div class="flex items-center gap-4 flex-wrap">
+            <label class="@(Logic.IsUploading ? "opacity-50 cursor-not-allowed" : "cursor-pointer") inline-flex items-center gap-2 rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 transition-colors">
+                @if (Logic.IsUploading)
+                {
+                    <svg class="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                    </svg>
+                    <span>Uploading…</span>
+                }
+                else
+                {
+                    <Blazicon Svg="Lucide.CloudUpload" class="h-4 w-4" />
+                    <span>Upload Document</span>
+                }
+                <InputFile OnChange="HandleFileSelected"
+                           accept=".pdf,.docx,.txt,.md"
+                           disabled="@Logic.IsUploading"
+                           class="sr-only" />
+            </label>
+            <p class="text-xs text-zinc-500">Supported: PDF, DOCX, TXT, MD (max 50 MB)</p>
+        </div>
+    </div>
+
+    @* Documents table *@
+    @if (Logic.IsLoading)
+    {
+        <div class="h-1 w-full overflow-hidden rounded-full bg-zinc-200">
+            <div class="h-full bg-zinc-900 rounded-full progress-bar-animated"></div>
+        </div>
+    }
+    else if (!Logic.Documents.Any())
+    {
+        <p class="text-zinc-500 text-sm">No documents uploaded yet.</p>
+    }
+    else
+    {
+        <div class="overflow-hidden rounded-lg border border-zinc-200 shadow-sm">
+            <table class="min-w-full divide-y divide-zinc-200">
+                <thead class="bg-zinc-50">
+                    <tr>
+                        <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500">File Name</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500">Status</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500">Chunks</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500">Size</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500">Uploaded By</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500">Date</th>
+                        <th class="px-4 py-3"></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-zinc-100 bg-white">
+                    @foreach (var doc in Logic.Documents)
+                    {
+                        <tr class="hover:bg-zinc-50 transition-colors">
+                            <td class="px-4 py-3 text-sm text-zinc-900 max-w-xs truncate" title="@doc.FileName">@doc.FileName</td>
+                            <td class="px-4 py-3">
+                                <span class="@GetStatusClass(doc.Status) inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold border">
+                                    @doc.Status
+                                </span>
+                            </td>
+                            <td class="px-4 py-3 text-sm text-zinc-500">@doc.ChunkCount</td>
+                            <td class="px-4 py-3 text-sm text-zinc-500">@FormatFileSize(doc.FileSizeBytes)</td>
+                            <td class="px-4 py-3 text-sm text-zinc-500">@doc.CreatedBy</td>
+                            <td class="px-4 py-3 text-sm text-zinc-500">@doc.CreatedAt.ToLocalTime().ToString("g")</td>
+                            <td class="px-4 py-3">
+                                <div class="flex items-center gap-1">
+                                    @if (doc.HasFile)
+                                    {
+                                        <a href="@Logic.GetDownloadUrl(doc.ObjectId)" target="_blank"
+                                           class="inline-flex items-center justify-center rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 transition-colors"
+                                           title="Download">
+                                            <Blazicon Svg="Lucide.Download" class="h-4 w-4" />
+                                        </a>
+                                    }
+                                    <button @onclick="() => HandleReprocess(doc.ObjectId)"
+                                            class="inline-flex items-center justify-center rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 transition-colors"
+                                            title="Reprocess">
+                                        <Blazicon Svg="Lucide.RefreshCw" class="h-4 w-4" />
+                                    </button>
+                                    <button @onclick="() => HandleDelete(doc.ObjectId)"
+                                            class="inline-flex items-center justify-center rounded-md p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-600 transition-colors"
+                                            title="Delete">
+                                        <Blazicon Svg="Lucide.Trash2" class="h-4 w-4" />
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Logic.StateChanged += () => InvokeAsync(StateHasChanged);
+        await Logic.LoadAsync();
+    }
+
+    private async Task HandleFileSelected(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file is null) return;
+
+        var contentType = file.ContentType;
+        if (string.IsNullOrEmpty(contentType))
+        {
+            contentType = file.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? "application/pdf"
+                : file.Name.EndsWith(".docx", StringComparison.OrdinalIgnoreCase) ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                : file.Name.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ? "text/markdown"
+                : "text/plain";
+        }
+
+        using var stream = file.OpenReadStream(maxAllowedSize: 52_428_800);
+        await Logic.UploadAsync(stream, file.Name, contentType);
+    }
+
+    private async Task HandleDelete(Guid objectId) => await Logic.DeleteAsync(objectId);
+
+    private async Task HandleReprocess(Guid objectId) => await Logic.ReprocessAsync(objectId);
+
+    private static string GetStatusClass(string status) => status switch
+    {
+        "Ready"      => "bg-green-50 text-green-700 border-green-200",
+        "Processing" => "bg-blue-50 text-blue-700 border-blue-200",
+        "Pending"    => "bg-amber-50 text-amber-700 border-amber-200",
+        "Failed"     => "bg-red-50 text-red-700 border-red-200",
+        _            => "bg-zinc-100 text-zinc-600 border-zinc-200",
+    };
+
+    private static string FormatFileSize(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} B";
+        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F1} KB";
+        return $"{bytes / (1024.0 * 1024.0):F1} MB";
+    }
+}

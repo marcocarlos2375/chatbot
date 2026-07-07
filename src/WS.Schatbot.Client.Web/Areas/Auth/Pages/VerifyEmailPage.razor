@@ -1,0 +1,173 @@
+@page "/verify-email"
+@rendermode InteractiveServer
+@layout AuthLayout
+@using WS.Schatbot.Client.Web.Areas.Auth.Repository
+@using WS.Schatbot.Interface.DTO.Auth
+@inject IAuthRepository AuthRepository
+@inject AuthService AuthSvc
+@inject NavigationManager Navigation
+
+<PageTitle>Verify Email — WS IT Support</PageTitle>
+
+<div class="min-h-screen bg-zinc-50 flex items-center justify-center px-4">
+    <div class="w-full max-w-sm">
+        <div class="mb-8 text-center">
+            <h1 class="text-2xl font-bold text-zinc-900">Verify your email</h1>
+            <p class="text-sm text-zinc-500 mt-1">Enter the 6-digit code sent to <strong>@AuthSvc.UserInfo?.Email</strong></p>
+        </div>
+
+        <div class="bg-white border border-zinc-200 rounded-xl shadow-sm p-6">
+            @if (!string.IsNullOrEmpty(_errorMessage))
+            {
+                <div class="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                    @_errorMessage
+                </div>
+            }
+            @if (_success)
+            {
+                <div class="mb-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
+                    Email verified! Redirecting…
+                </div>
+            }
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-zinc-700 mb-1">Verification Code</label>
+                    <input @bind="_code" type="text" maxlength="6" placeholder="123456"
+                           @onkeydown="HandleKeyDown"
+                           class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm font-mono text-center tracking-widest placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors" />
+                </div>
+                <button @onclick="HandleVerify" disabled="@(_isBusy || _success)"
+                        class="w-full inline-flex items-center justify-center rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                    @if (_isBusy) { <span>Verifying…</span> } else { <span>Verify Email</span> }
+                </button>
+            </div>
+
+            <div class="mt-4 text-center text-sm text-zinc-500">
+                @if (_resendCooldown > 0)
+                {
+                    <span>Resend code in <span class="font-medium text-zinc-700">@_resendCooldown s</span></span>
+                }
+                else
+                {
+                    <button @onclick="HandleResend" disabled="@_isResending"
+                            class="font-medium text-zinc-900 underline hover:text-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed">
+                        @if (_isResending) { <span>Sending…</span> } else { <span>Resend code</span> }
+                    </button>
+                }
+            </div>
+            @if (!string.IsNullOrEmpty(_resendMessage))
+            {
+                <p class="mt-2 text-center text-xs text-green-700">@_resendMessage</p>
+            }
+        </div>
+    </div>
+</div>
+
+@implements IDisposable
+
+@code {
+    private string _code = string.Empty;
+    private string _errorMessage = string.Empty;
+    private bool _isBusy;
+    private bool _success;
+    private bool _isResending;
+    private string _resendMessage = string.Empty;
+    private int _resendCooldown;
+    private System.Timers.Timer? _cooldownTimer;
+
+    protected override void OnInitialized()
+    {
+        StartCooldown(60);
+    }
+
+    private void StartCooldown(int seconds)
+    {
+        _resendCooldown = seconds;
+        _cooldownTimer?.Stop();
+        _cooldownTimer?.Dispose();
+        _cooldownTimer = new System.Timers.Timer(1000);
+        _cooldownTimer.Elapsed += async (_, _) =>
+        {
+            _resendCooldown--;
+            if (_resendCooldown <= 0)
+            {
+                _cooldownTimer?.Stop();
+                _resendCooldown = 0;
+            }
+            await InvokeAsync(StateHasChanged);
+        };
+        _cooldownTimer.Start();
+    }
+
+    private async Task HandleResend()
+    {
+        if (_isResending || _resendCooldown > 0) return;
+        _isResending = true;
+        _resendMessage = string.Empty;
+        _errorMessage = string.Empty;
+        try
+        {
+            await AuthRepository.ResendVerificationAsync();
+            _resendMessage = "A new code has been sent to your email.";
+            StartCooldown(60);
+        }
+        catch
+        {
+            _errorMessage = "Could not resend code. Please try again.";
+        }
+        finally
+        {
+            _isResending = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _cooldownTimer?.Stop();
+        _cooldownTimer?.Dispose();
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await HandleVerify();
+    }
+
+    private async Task HandleVerify()
+    {
+        if (_isBusy || _success) return;
+        _errorMessage = string.Empty;
+
+        if (_code.Length != 6)
+        {
+            _errorMessage = "Please enter the 6-digit code.";
+            return;
+        }
+
+        _isBusy = true;
+        try
+        {
+            await AuthRepository.VerifyEmailAsync(new VerifyEmailRequestDto
+            {
+                Email = AuthSvc.UserInfo?.Email ?? string.Empty,
+                Code = _code
+            });
+            AuthSvc.MarkEmailVerified();
+            _success = true;
+            await Task.Delay(1200);
+            Navigation.NavigateTo("/");
+        }
+        catch (HttpRequestException)
+        {
+            _errorMessage = "Invalid or expired code. Please try again.";
+        }
+        catch
+        {
+            _errorMessage = "Verification failed. Please try again.";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+}

@@ -1,0 +1,81 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject AuthService AuthSvc
+@inject LanguageService L
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+
+@if (!_ready)
+{
+    <div class="min-h-screen flex items-center justify-center bg-zinc-50">
+        <div class="text-sm text-zinc-500">@L["common.loading"]</div>
+    </div>
+}
+else
+{
+    @if (AuthSvc.IsAuthenticated && !AuthSvc.IsEmailVerified)
+    {
+        <div class="bg-amber-50 border-b border-amber-200 px-4 py-2 text-sm text-amber-800 flex items-center gap-3">
+            @L["common.email_verify_banner"]
+            <a href="/verify-email" class="font-semibold underline">@L["common.verify_now"]</a>
+        </div>
+    }
+
+    <div class="flex h-screen bg-zinc-50 overflow-hidden">
+
+        @* Sidebar *@
+        <aside class="@(_drawerOpen ? "w-60" : "w-0") flex-shrink-0 bg-zinc-900 text-zinc-100 flex flex-col overflow-hidden transition-all duration-200">
+            <div class="flex items-center gap-2 px-4 h-14 border-b border-zinc-700">
+                <span class="font-semibold text-white text-sm tracking-tight">@L["nav.brand"]</span>
+            </div>
+            <div class="flex-1 overflow-y-auto py-2">
+                <NavMenu />
+            </div>
+            <UserMenu />
+        </aside>
+
+        @* Main area *@
+        <div class="flex flex-col flex-1 min-w-0 overflow-hidden">
+
+            @* Top bar *@
+            <header class="flex items-center h-14 px-4 bg-white border-b border-zinc-200 gap-3 shrink-0">
+                <button class="inline-flex items-center justify-center rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 transition-colors"
+                        @onclick="ToggleDrawer">
+                    <Blazicon Svg="Lucide.Menu" class="h-5 w-5" />
+                </button>
+                <span class="font-semibold text-zinc-900 text-sm">@L["nav.topbar"]</span>
+                <div class="flex-1"></div>
+            </header>
+
+            @* Content *@
+            <main class="flex-1 overflow-y-auto">
+                @Body
+            </main>
+        </div>
+    </div>
+}
+
+<ToastContainer />
+
+@code {
+    private bool _drawerOpen = true;
+    private bool _ready;
+    private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await AuthSvc.TryRestoreFromLocalStorageAsync(JS);
+        if (!AuthSvc.IsAuthenticated)
+        {
+            Navigation.NavigateTo("/login", replace: true);
+            return;
+        }
+        await L.InitializeAsync(JS);
+        L.LanguageChanged += OnLanguageChanged;
+        _ready = true;
+    }
+
+    private void OnLanguageChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.LanguageChanged -= OnLanguageChanged;
+}

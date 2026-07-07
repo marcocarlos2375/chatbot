@@ -1,0 +1,13 @@
+@inject NavigationManager Navigation
+@inject AuthService AuthSvc
+@inject IJSRuntime JS
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await AuthSvc.TryRestoreFromLocalStorageAsync(JS);
+        if (!AuthSvc.IsAuthenticated)
+            Navigation.NavigateTo("/login", replace: true);
+    }
+}

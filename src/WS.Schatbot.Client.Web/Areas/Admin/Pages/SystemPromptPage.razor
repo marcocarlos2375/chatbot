@@ -1,0 +1,156 @@
+@page "/admin/systemprompt"
+@rendermode InteractiveServer
+@using WS.Schatbot.Client.Web.Areas.Admin.Logic
+@using WS.Schatbot.Interface.DTO.SystemPrompt
+@inject SystemPromptPageLogic Logic
+
+<PageTitle>System Prompts</PageTitle>
+
+<div class="max-w-4xl mx-auto px-4 py-6">
+    <div class="flex items-center gap-3 mb-5">
+        <h1 class="text-xl font-bold text-zinc-900">System Prompts</h1>
+        <div class="flex-1"></div>
+        <button @onclick="HandleCreate"
+                class="inline-flex items-center gap-2 rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 transition-colors">
+            <Blazicon Svg="Lucide.Plus" class="h-4 w-4" />
+            New Prompt
+        </button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Logic.ErrorMessage))
+    {
+        <div class="flex items-start gap-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 mb-4">
+            @Logic.ErrorMessage
+        </div>
+    }
+
+    @* Form *@
+    @if (_showForm)
+    {
+        <div class="bg-white border border-zinc-200 rounded-lg shadow-sm p-5 mb-5">
+            <h2 class="text-base font-semibold text-zinc-900 mb-4">
+                @(_editingPrompt?.ObjectId == Guid.Empty ? "New System Prompt" : "Edit System Prompt")
+            </h2>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-medium text-zinc-700 mb-1">Name</label>
+                    <input @bind="_editName"
+                           class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors" />
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-zinc-700 mb-1">Prompt Content</label>
+                    <textarea @bind="_editContent" rows="10"
+                              class="block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-sm placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-colors resize-y"></textarea>
+                </div>
+            </div>
+            <div class="flex gap-2 mt-4">
+                <button @onclick="HandleSave"
+                        class="inline-flex items-center rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 transition-colors">
+                    Save
+                </button>
+                <button @onclick="() => _showForm = false"
+                        class="inline-flex items-center rounded-md border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 transition-colors">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    }
+
+    @if (Logic.IsLoading)
+    {
+        <div class="h-1 w-full overflow-hidden rounded-full bg-zinc-200">
+            <div class="h-full bg-zinc-900 rounded-full progress-bar-animated"></div>
+        </div>
+    }
+    else if (!Logic.Prompts.Any())
+    {
+        <p class="text-zinc-500 text-sm">No system prompts configured.</p>
+    }
+    else
+    {
+        <div class="space-y-3">
+            @foreach (var prompt in Logic.Prompts)
+            {
+                <div class="bg-white border border-zinc-200 rounded-lg shadow-sm overflow-hidden @(prompt.IsActive ? "border-l-4 border-l-green-500" : "")">
+                    <div class="flex items-start justify-between px-4 pt-4 pb-2 gap-2">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <p class="font-semibold text-zinc-900 text-sm">@prompt.Name</p>
+                                @if (prompt.IsActive)
+                                {
+                                    <span class="inline-flex items-center rounded-full border border-green-200 bg-green-50 px-2.5 py-0.5 text-xs font-semibold text-green-700">
+                                        Active
+                                    </span>
+                                }
+                            </div>
+                            <p class="text-xs text-zinc-400 mt-0.5">
+                                Created @prompt.CreatedAt.ToLocalTime().ToString("g") by @prompt.CreatedBy
+                                @if (prompt.ModifiedAt.HasValue)
+                                {
+                                    <span> · Updated @prompt.ModifiedAt.Value.ToLocalTime().ToString("g")</span>
+                                }
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            @if (!prompt.IsActive)
+                            {
+                                <button @onclick="() => Logic.ActivateAsync(prompt.ObjectId)"
+                                        class="inline-flex items-center rounded-md border border-green-300 bg-white px-3 py-1 text-xs font-medium text-green-700 hover:bg-green-50 transition-colors">
+                                    Activate
+                                </button>
+                            }
+                            <button @onclick="() => HandleEdit(prompt)"
+                                    class="inline-flex items-center justify-center rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 transition-colors">
+                                <Blazicon Svg="Lucide.Pencil" class="h-4 w-4" />
+                            </button>
+                        </div>
+                    </div>
+                    <div class="px-4 pb-4">
+                        <pre class="overflow-auto max-h-40 rounded-md bg-zinc-50 p-3 font-mono text-xs text-zinc-700 whitespace-pre-wrap">@prompt.Content</pre>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private SystemPromptDto? _editingPrompt;
+    private bool _showForm;
+    private string _editName = string.Empty;
+    private string _editContent = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Logic.StateChanged += () => InvokeAsync(StateHasChanged);
+        await Logic.LoadAsync();
+    }
+
+    private void HandleCreate()
+    {
+        _editingPrompt = new SystemPromptDto();
+        _editName = string.Empty;
+        _editContent = string.Empty;
+        _showForm = true;
+    }
+
+    private void HandleEdit(SystemPromptDto prompt)
+    {
+        _editingPrompt = prompt;
+        _editName = prompt.Name;
+        _editContent = prompt.Content;
+        _showForm = true;
+    }
+
+    private async Task HandleSave()
+    {
+        if (_editingPrompt is null) return;
+
+        if (_editingPrompt.ObjectId == Guid.Empty)
+            await Logic.CreateAsync(_editName, _editContent);
+        else
+            await Logic.UpdateAsync(_editingPrompt.ObjectId, _editName, _editContent);
+
+        _showForm = false;
+    }
+}

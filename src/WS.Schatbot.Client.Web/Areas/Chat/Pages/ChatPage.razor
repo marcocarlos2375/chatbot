@@ -1,0 +1,97 @@
+@page "/chat/new"
+@page "/chat/{SessionId:guid}"
+@rendermode InteractiveServer
+@using WS.Schatbot.Client.Web.Areas.Chat.Logic
+@using WS.Schatbot.Client.Web.Areas.Chat.Components
+@using WS.Schatbot.Client.Web.Services
+@inject ChatPageLogic Logic
+@inject LanguageService L
+@inject NavigationManager Navigation
+@implements IAsyncDisposable
+
+<PageTitle>@L["nav.chat"]</PageTitle>
+
+<div class="flex flex-col h-[calc(100vh-56px)] max-w-4xl mx-auto px-4 py-4">
+
+    @* Header *@
+    <div class="flex items-center gap-3 mb-4 shrink-0">
+        <button @onclick="GoBack"
+                class="inline-flex items-center justify-center rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 transition-colors">
+            <Blazicon Svg="Lucide.ArrowLeft" class="h-4 w-4" />
+        </button>
+        <h1 class="text-lg font-semibold text-zinc-900">@L["chat.assistant_title"]</h1>
+    </div>
+
+    @* Messages *@
+    <div class="flex-1 overflow-y-auto bg-white border border-zinc-200 rounded-xl p-4 mb-3 shadow-sm">
+        @if (!Logic.Messages.Any())
+        {
+            <div class="flex items-center justify-center h-full">
+                <p class="text-zinc-400 text-sm">@L["chat.empty"]</p>
+            </div>
+        }
+        else
+        {
+            @foreach (var message in Logic.Messages)
+            {
+                <ChatMessageBubble Message="message" />
+            }
+            @if (Logic.IsBusy)
+            {
+                <StreamingIndicator />
+            }
+        }
+    </div>
+
+    @* Stop button *@
+    @if (Logic.IsStreaming)
+    {
+        <div class="flex justify-center mb-2 shrink-0">
+            <button @onclick="HandleStopStream"
+                    class="inline-flex items-center gap-2 rounded-md border border-red-300 bg-white px-4 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 transition-colors">
+                <Blazicon Svg="Lucide.CircleStop" class="h-4 w-4" />
+                @L["chat.stop"]
+            </button>
+        </div>
+    }
+
+    @* Input *@
+    <div class="shrink-0">
+        <ChatInputBar IsDisabled="Logic.IsBusy" OnSend="HandleSend" />
+    </div>
+</div>
+
+@code {
+    [Parameter] public Guid? SessionId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Logic.StateChanged += OnStateChanged;
+        L.LanguageChanged += OnLanguageChanged;
+        await Logic.InitializeAsync(SessionId);
+    }
+
+    private async Task HandleSend(string message)
+    {
+        var wasNew = !Logic.SessionObjectId.HasValue;
+        await Logic.SendMessageAsync(message);
+        StateHasChanged();
+
+        if (wasNew && Logic.SessionObjectId.HasValue)
+            Navigation.NavigateTo($"/chat/{Logic.SessionObjectId.Value}", replace: true);
+    }
+
+    private async Task HandleStopStream() => await Logic.StopStreamAsync();
+
+    private void GoBack() => Navigation.NavigateTo("/chat");
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+    private void OnLanguageChanged() => InvokeAsync(StateHasChanged);
+
+    public async ValueTask DisposeAsync()
+    {
+        Logic.StateChanged -= OnStateChanged;
+        L.LanguageChanged -= OnLanguageChanged;
+        await Logic.DisposeAsync();
+    }
+}
